@@ -168,7 +168,39 @@ class TestScrapersConSesionVencida:
             scraper_tasks.raspar_busqueda_parametrizada(session, {})
 
 
+PRELUDIO_ADJUNTO_HTML = (
+    '<!doctype html>\n<html><head><meta charset="utf-8">'
+    "<title>Mostrar archivo pdf con php</title></head><body>"
+    "./repositorio_sne/1095567_471055_2024_3.pdf VFZSQk5VNVVWVEpPTVRnd1RucEZkMDVV"
+    "</body></html>"
+)
+
+
 class TestDescargaPdf:
+    def test_recorta_el_preludio_html_del_adjunto(self) -> None:
+        session = _sesion_falsa(
+            _respuesta(PRELUDIO_ADJUNTO_HTML + "%PDF-1.6 contenido"),
+        )
+
+        assert (
+            scraper_tasks.descargar_pdf_en_memoria(
+                session,
+                "https://intranet/ver_adjunto_escrito.php",
+            )
+            == b"%PDF-1.6 contenido"
+        )
+
+    def test_rechaza_html_aunque_el_content_type_diga_pdf(self) -> None:
+        session = _sesion_falsa(
+            _respuesta(
+                "<html><body>error</body></html>",
+                content_type="application/pdf",
+            ),
+        )
+
+        with pytest.raises(PaginaInesperada):
+            scraper_tasks.descargar_pdf_en_memoria(session, "https://intranet/pdf.php")
+
     def test_rechaza_el_login_como_si_fuera_pdf(self) -> None:
         session = _sesion_falsa(_respuesta(LOGIN_HTML))
         with pytest.raises(SesionSIPEDExpirada):

@@ -17,6 +17,9 @@ from .models import Movimiento
 
 logger = logging.getLogger(__name__)
 
+# La cabecera ``%PDF`` debe aparecer dentro de los primeros 1024 bytes.
+_LIMITE_CABECERA_PDF = 1024
+
 
 def descargar_archivo_en_memoria(session: requests.Session, url_archivo: str) -> Optional[bytes]:
     """Descarga un archivo binario y lo retorna en memoria para ser guardado por el ORM."""
@@ -36,14 +39,18 @@ def descargar_pdf_en_memoria(session: requests.Session, url_pdf: str) -> bytes:
 
     Sin esta validación, una sesión vencida terminaba guardando el HTML del
     formulario de acceso como si fuera un PDF.
+
+    Algunos adjuntos se sirven con un preludio HTML (la vista "Mostrar archivo
+    pdf con php") antes del PDF real. Se recorta desde la marca ``%PDF`` para
+    guardar sólo el documento y no un híbrido que pypdf no puede leer.
     """
     respuesta = session.get(url_pdf, timeout=30)
     respuesta.raise_for_status()
 
-    tipo = str(respuesta.headers.get("Content-Type", "")).lower()
     contenido = respuesta.content
-    if "pdf" in tipo or b"%PDF" in contenido[:1024]:
-        return contenido
+    inicio_pdf = contenido.find(b"%PDF")
+    if 0 <= inicio_pdf <= _LIMITE_CABECERA_PDF:
+        return contenido[inicio_pdf:]
 
     # Si no es un PDF, puede ser el login de la intranet o un error HTML.
     session_manager.verificar_respuesta_autenticada(respuesta)
