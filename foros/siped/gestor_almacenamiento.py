@@ -25,15 +25,15 @@ def _valores_expediente(data: dict[str, Any]) -> dict[str, Any]:
     movimiento y no deben inventar una fecha.
     """
     return {
-        "caratula":      data.get("caratula", ""),
-        "partes":        data.get("partes", ""),
-        "estado":        data.get("estado", ""),
+        "caratula": data.get("caratula", ""),
+        "partes": data.get("partes", ""),
+        "estado": data.get("estado", ""),
         "fecha_ult_mov": parsear_fecha_intranet(data.get("fec_ult_mov")),
-        "localidad":     data.get("localidad", ""),
-        "dependencia":   data.get("dependencia", ""),
-        "secretaria":    data.get("secretaria", ""),
-        "link_detalle":  data.get("link_detalle", ""),
-        "origen":        data.get("origen", "PRIVADO"),
+        "localidad": data.get("localidad", ""),
+        "dependencia": data.get("dependencia", ""),
+        "secretaria": data.get("secretaria", ""),
+        "link_detalle": data.get("link_detalle", ""),
+        "origen": data.get("origen", "PRIVADO"),
     }
 
 
@@ -135,7 +135,8 @@ def guardar_expedientes_lote(
 
 
 def sincronizar_lista_maestra(
-    username: str, expedientes_data: list[dict[str, Any]],
+    username: str,
+    expedientes_data: list[dict[str, Any]],
 ) -> dict[str, list[Expediente]]:
     """
     Inserta o actualiza la lista maestra y clasifica los cambios detectados.

@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+
 {% load i18n %}
+
 {% block bodyclass %}bg-light{% endblock bodyclass %}
 
 {% block css %}{{ block.super }}{% endblock css %}
@@ -9,16 +11,17 @@
   {% endblock head_title %}
 {% endblock title %}
 {% block body %}
-  <div class="d-flex justify-content-center h-100 py-4">
+  <main class="d-flex justify-content-center h-100 py-4" id="contenido-principal">
     <div class="col-md-4 py-4 my-4 px-4">
       {% if messages %}
         {% for message in messages %}
-          <div class="alert alert-dismissible {% if message.tags %}alert-{{ message.tags }}{% endif %}">
+          <div class="alert alert-dismissible {% if message.tags %}alert-{{ message.tags }}{% endif %}"
+               role="{% if 'error' in message.tags or 'warning' in message.tags %}alert{% else %}status{% endif %}">
             {{ message }}
             <button type="button"
                     class="btn-close"
                     data-bs-dismiss="alert"
-                    aria-label="Close"></button>
+                    aria-label="Cerrar"></button>
           </div>
         {% endfor %}
       {% endif %}
@@ -27,5 +30,5 @@
       {% block extra_body %}
       {% endblock extra_body %}
     </div>
-  </div>
+  </main>
 {% endblock body %}

@@ -3,22 +3,26 @@
 import csv
 import io
 import logging
-from typing import Any, Dict
+from typing import Any
 
 import requests
 from django.core.files.base import ContentFile
 
-from .. import gestor_almacenamiento, scraper_tasks
+from .. import gestor_almacenamiento
+from .. import scraper_tasks
 from ..models import ReporteBusqueda
-from ..utils import generar_nombre_busqueda_avanzada, manejar_fase_con_sesion
+from ..utils import generar_nombre_busqueda_avanzada
+from ..utils import manejar_fase_con_sesion
 
 logger = logging.getLogger(__name__)
 
 
 @manejar_fase_con_sesion("BUSQUEDA AVANZADA")
 def ejecutar_busqueda_avanzada(
-    session: requests.Session, username: str, filtros: Dict[str, Any]
-) -> Dict[str, Any]:
+    session: requests.Session,
+    username: str,
+    filtros: dict[str, Any],
+) -> dict[str, Any]:
     """
     Ejecuta una búsqueda con parámetros específicos, almacena los resultados en el ORM
     y genera un archivo CSV persistente vinculado a un registro de reporte.
@@ -31,10 +35,15 @@ def ejecutar_busqueda_avanzada(
     Returns:
         Diccionario con el estado, cantidad de resultados y ruta del archivo generado.
     """
-    logger.info("Iniciando búsqueda avanzada para %s con parámetros: %s", username, filtros)
-    
+    logger.info(
+        "Iniciando búsqueda avanzada para %s con parámetros: %s",
+        username,
+        filtros,
+    )
+
     expedientes_filtrados = scraper_tasks.raspar_busqueda_parametrizada(
-        session, filtros
+        session,
+        filtros,
     )
 
     if not expedientes_filtrados:
@@ -49,10 +58,10 @@ def ejecutar_busqueda_avanzada(
     buffer_csv = io.StringIO()
     encabezados = expedientes_filtrados[0].keys()
     escritor_csv = csv.DictWriter(buffer_csv, fieldnames=encabezados)
-    
+
     escritor_csv.writeheader()
     escritor_csv.writerows(expedientes_filtrados)
-    
+
     contenido_csv = buffer_csv.getvalue()
     nombre_archivo = generar_nombre_busqueda_avanzada(filtros)
 
@@ -61,13 +70,15 @@ def ejecutar_busqueda_avanzada(
         parametros_busqueda=filtros,
         cantidad_resultados=len(expedientes_filtrados),
     )
-    
+
     reporte.archivo_csv.save(
-        nombre_archivo, ContentFile(contenido_csv.encode("utf-8")), save=True
+        nombre_archivo,
+        ContentFile(contenido_csv.encode("utf-8")),
+        save=True,
     )
 
     logger.info("Reporte generado exitosamente: %s", reporte.archivo_csv.name)
-    
+
     return {
         "status": "success",
         "count": len(expedientes_filtrados),

@@ -1,7 +1,7 @@
 {% if expedientes %}
   <div class="accordion accordion-flush" id="accordionExpedientes">
     {% for exp in expedientes %}
-      <div class="accordion-item">
+      <div class="accordion-item siped-expediente-item">
         <h2 class="accordion-header" id="heading-{{ exp.id }}">
           <button class="accordion-button {% if expediente_abierto != exp.id %}collapsed{% endif %}"
                   type="button"
@@ -26,8 +26,7 @@
         </h2>
         <div id="collapse-{{ exp.id }}"
              class="accordion-collapse collapse {% if expediente_abierto == exp.id %}show{% endif %}"
-             aria-labelledby="heading-{{ exp.id }}"
-             data-bs-parent="#accordionExpedientes">
+             aria-labelledby="heading-{{ exp.id }}">
           <div class="accordion-body">
             {% for mov in exp.movimientos_ordenados %}
               {% include 'siped/components/_movimiento.html' with mov=mov %}
@@ -41,7 +40,7 @@
   </div>
 {% else %}
   <div class="p-5 text-center text-muted">
-    <i class="bi bi-inbox display-4 d-block mb-3"></i>
+    <i class="bi bi-inbox display-4 d-block mb-3" aria-hidden="true"></i>
     No tienes expedientes privados asignados o sincronizados.
   </div>
 {% endif %}

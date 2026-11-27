@@ -106,7 +106,8 @@ class TestDeteccionDeCambios:
             resultado = ejecutar_polling_usuario("abogado")
 
         expediente = Expediente.objects.get(
-            usuario_asignado="abogado", numero_expediente="123/2024",
+            usuario_asignado="abogado",
+            numero_expediente="123/2024",
         )
         novedad = NovedadSIPED.objects.get(expediente=expediente)
         assert "1 expedientes nuevos" in resultado
@@ -203,7 +204,8 @@ class TestDeteccionDeCambios:
         ) == ["Texto completo del escrito"]
 
     def test_cambio_de_estado_tambien_refresca_movimientos(
-        self, sesion_siped,
+        self,
+        sesion_siped,
     ) -> None:
         Expediente.objects.create(
             usuario_asignado="abogado",
@@ -271,8 +273,7 @@ class TestDeteccionDeCambios:
         )
 
         with patch(
-            "foros.siped.fases.polling_cambios.scraper_tasks."
-            "raspar_lista_expedientes",
+            "foros.siped.fases.polling_cambios.scraper_tasks.raspar_lista_expedientes",
             return_value=[_expediente_data()],
         ):
             ejecutar_polling_usuario("abogado")
@@ -318,8 +319,7 @@ class TestDeteccionDeCambios:
 class TestErroresYBloqueo:
     def test_lista_incompleta_no_aplica_cambios(self, sesion_siped) -> None:
         with patch(
-            "foros.siped.fases.polling_cambios.scraper_tasks."
-            "raspar_lista_expedientes",
+            "foros.siped.fases.polling_cambios.scraper_tasks.raspar_lista_expedientes",
             side_effect=SolicitudIncompleta("se cortó la conexión"),
         ):
             resultado = ejecutar_polling_usuario("abogado")
@@ -333,8 +333,7 @@ class TestErroresYBloqueo:
 
     def test_sesion_expirada_se_marca_y_no_reintenta(self, sesion_siped) -> None:
         with patch(
-            "foros.siped.fases.polling_cambios.scraper_tasks."
-            "raspar_lista_expedientes",
+            "foros.siped.fases.polling_cambios.scraper_tasks.raspar_lista_expedientes",
             side_effect=SesionSIPEDExpirada(),
         ):
             resultado = ejecutar_polling_usuario("abogado")
@@ -350,8 +349,7 @@ class TestErroresYBloqueo:
         )
 
         with patch(
-            "foros.siped.fases.polling_cambios.scraper_tasks."
-            "raspar_lista_expedientes",
+            "foros.siped.fases.polling_cambios.scraper_tasks.raspar_lista_expedientes",
         ) as lista:
             resultado = ejecutar_polling_usuario("abogado")
 
@@ -428,7 +426,8 @@ class TestScrapers:
             scraper_tasks.raspar_lista_expedientes(session)
 
     def test_movimientos_no_se_detienen_por_historial_de_otro_usuario(
-        self, sesion_siped,
+        self,
+        sesion_siped,
     ) -> None:
         otro = Expediente.objects.create(
             usuario_asignado="otro",
@@ -532,7 +531,9 @@ class TestNovedadesUI:
         assert "1 sin ver" in contenido
 
     def test_indice_muestra_la_caratula_de_la_novedad(
-        self, cliente, novedad,
+        self,
+        cliente,
+        novedad,
     ) -> None:
         with patch("foros.siped.views._sesion_remota_valida", return_value=True):
             respuesta = cliente.get(reverse("siped:indice"))
@@ -540,7 +541,9 @@ class TestNovedadesUI:
         assert ">PEREZ C GOMEZ<" in respuesta.content.decode()
 
     def test_indice_oculta_novedades_sin_movimientos(
-        self, cliente, novedad,
+        self,
+        cliente,
+        novedad,
     ) -> None:
         novedad.cantidad_movimientos = 0
         novedad.save(update_fields=["cantidad_movimientos"])
@@ -551,7 +554,9 @@ class TestNovedadesUI:
         assert "Novedades del polling automático" not in respuesta.content.decode()
 
     def test_limpiar_novedades_elimina_solo_las_procesadas(
-        self, cliente, novedad,
+        self,
+        cliente,
+        novedad,
     ) -> None:
         pendiente = NovedadSIPED.objects.create(
             usuario_asignado="abogado",

@@ -2,7 +2,7 @@
 
 import logging
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 from urllib.parse import urljoin
 
 import requests
@@ -12,7 +12,8 @@ from django.db.models import QuerySet
 from . import constants
 from . import parsers
 from . import session_manager
-from .exceptions import PaginaInesperada, SesionSIPEDExpirada, SolicitudIncompleta
+from .exceptions import PaginaInesperada
+from .exceptions import SolicitudIncompleta
 from .models import Movimiento
 
 logger = logging.getLogger(__name__)
@@ -21,8 +22,11 @@ logger = logging.getLogger(__name__)
 _LIMITE_CABECERA_PDF = 1024
 
 
-def descargar_archivo_en_memoria(session: requests.Session, url_archivo: str) -> Optional[bytes]:
-    """Descarga un archivo binario y lo retorna en memoria para ser guardado por el ORM."""
+def descargar_archivo_en_memoria(
+    session: requests.Session,
+    url_archivo: str,
+) -> bytes | None:
+    """Descarga un archivo binario y lo retorna en memoria para el ORM."""
     try:
         respuesta = session.get(url_archivo, stream=True, timeout=30)
         respuesta.raise_for_status()
@@ -55,21 +59,29 @@ def descargar_pdf_en_memoria(session: requests.Session, url_pdf: str) -> bytes:
     # Si no es un PDF, puede ser el login de la intranet o un error HTML.
     session_manager.verificar_respuesta_autenticada(respuesta)
     raise PaginaInesperada(
-        f"La descarga desde {url_pdf} no devolvió un archivo PDF."
+        f"La descarga desde {url_pdf} no devolvió un archivo PDF.",
     )
 
 
-def raspar_lista_expedientes(session: requests.Session) -> List[Dict[str, str]]:
+def raspar_lista_expedientes(session: requests.Session) -> list[dict[str, str]]:
     all_expedientes_list = []
     current_inicio = 0
     page_count = 1
 
     while True:
-        logger.info("Obteniendo página de lista %d (inicio=%d)...", page_count, current_inicio)
+        logger.info(
+            "Obteniendo página de lista %d (inicio=%d)...",
+            page_count,
+            current_inicio,
+        )
         params = {"inicio": current_inicio}
 
         try:
-            r_lista = session.get(constants.LISTA_EXPEDIENTES_URL, params=params, timeout=30)
+            r_lista = session.get(
+                constants.LISTA_EXPEDIENTES_URL,
+                params=params,
+                timeout=30,
+            )
             r_lista.raise_for_status()
             session_manager.verificar_respuesta_autenticada(r_lista)
 
@@ -78,7 +90,7 @@ def raspar_lista_expedientes(session: requests.Session) -> List[Dict[str, str]]:
                 break
 
             all_expedientes_list.extend(expedientes_en_pagina)
-            
+
             next_inicio = parsers.encontrar_siguiente_inicio_universal(r_lista.text)
             if next_inicio is not None:
                 current_inicio = next_inicio
@@ -92,15 +104,16 @@ def raspar_lista_expedientes(session: requests.Session) -> List[Dict[str, str]]:
             logger.error("Error al obtener la página %d: %s", page_count, e)
             raise SolicitudIncompleta(
                 f"No se pudo completar la lista de expedientes en la página "
-                f"{page_count}: {e}"
+                f"{page_count}: {e}",
             ) from e
 
     return all_expedientes_list
 
 
 def raspar_movimientos_de_expediente(
-    session: requests.Session, expediente_dict: Dict[str, Any]
-) -> List[Dict[str, str]]:
+    session: requests.Session,
+    expediente_dict: dict[str, Any],
+) -> list[dict[str, str]]:
     """
     Reconstruye el historial de movimientos de un expediente.
     Soporta URLs directas y URLs con frameset dinámico.
@@ -131,7 +144,7 @@ def raspar_movimientos_de_expediente(
         if "exp_id" not in ajax_params_base:
             raise PaginaInesperada(
                 "No se pudieron extraer los parámetros AJAX base para "
-                f"{expediente_nro}."
+                f"{expediente_nro}.",
             )
 
         # 4. Control de paginación temprana
@@ -139,17 +152,18 @@ def raspar_movimientos_de_expediente(
         # número, un usuario que ya tiene el historial completo puede hacer que
         # otro usuario deje de paginar antes de recibir sus propios movimientos.
         movimientos_existentes: QuerySet = Movimiento.objects.filter(
-            expediente__numero_expediente=expediente_nro
+            expediente__numero_expediente=expediente_nro,
         )
         expediente_id = expediente_dict.get("expediente_id")
         if expediente_id:
             movimientos_existentes = movimientos_existentes.filter(
-                expediente_id=expediente_id
+                expediente_id=expediente_id,
             )
         enlaces_conocidos = {
             enlace
             for enlace in movimientos_existentes.values_list(
-                "link_escrito", flat=True
+                "link_escrito",
+                flat=True,
             )
             if enlace
         }
@@ -161,19 +175,25 @@ def raspar_movimientos_de_expediente(
 
         while not detener_paginacion:
             ajax_params = ajax_params_base.copy()
-            ajax_params.update({
-                "numerodemas": mov_page_count,
-                "offset": offset,
-                "usuariointerno": 0,
-                "tipof": "",
-                "estadose": "",
-                "descripcorta": "",
-                "contenido": "",
-                "pe": "",
-                "acumulados": "",
-            })
+            ajax_params.update(
+                {
+                    "numerodemas": mov_page_count,
+                    "offset": offset,
+                    "usuariointerno": 0,
+                    "tipof": "",
+                    "estadose": "",
+                    "descripcorta": "",
+                    "contenido": "",
+                    "pe": "",
+                    "acumulados": "",
+                },
+            )
 
-            r_movimientos = session.get(constants.AJAX_MOVIMIENTOS_URL, params=ajax_params, timeout=30)
+            r_movimientos = session.get(
+                constants.AJAX_MOVIMIENTOS_URL,
+                params=ajax_params,
+                timeout=30,
+            )
             r_movimientos.raise_for_status()
             session_manager.verificar_respuesta_autenticada(r_movimientos)
 
@@ -181,7 +201,8 @@ def raspar_movimientos_de_expediente(
                 break
 
             movimientos_de_pagina = parsers.parsear_movimientos_de_ajax_html(
-                r_movimientos.text, expediente_nro
+                r_movimientos.text,
+                expediente_nro,
             )
             if not movimientos_de_pagina:
                 break
@@ -202,24 +223,25 @@ def raspar_movimientos_de_expediente(
     except requests.RequestException as e:
         logger.error("Error de red procesando expediente %s: %s", expediente_nro, e)
         raise SolicitudIncompleta(
-            f"No se pudieron obtener los movimientos de {expediente_nro}: {e}"
+            f"No se pudieron obtener los movimientos de {expediente_nro}: {e}",
         ) from e
 
 
-def _url_documento_alternativa(document_url: str) -> Optional[str]:
+def _url_documento_alternativa(document_url: str) -> str | None:
     """La vista detexp omite el PDF en algunos escritos; ver_escrito.php lo publica."""
     if "ver_escrito_detexp.php" not in document_url:
         return None
     return document_url.replace("ver_escrito_detexp.php", "ver_escrito.php")
 
 
-def _tiene_contenido_documental(datos: Dict[str, Any]) -> bool:
+def _tiene_contenido_documental(datos: dict[str, Any]) -> bool:
     return bool(datos["url_pdf_principal"] or datos["adjuntos"] or datos["firmantes"])
 
 
 def raspar_contenido_documento(
-    session: requests.Session, document_url: str
-) -> Optional[Dict[str, Any]]:
+    session: requests.Session,
+    document_url: str,
+) -> dict[str, Any] | None:
     if not document_url or not document_url.strip():
         return None
 
@@ -254,17 +276,23 @@ def raspar_contenido_documento(
                 )
                 return datos
             raise PaginaInesperada(
-                f"La página del documento {document_url} no contiene datos reconocibles."
+                f"La página del documento {document_url} "
+                "no contiene datos reconocibles.",
             )
         return datos
     except requests.RequestException as e:
-        logger.error("Error al obtener el contenido documental en %s: %s", document_url, e)
+        logger.error(
+            "Error al obtener el contenido documental en %s: %s",
+            document_url,
+            e,
+        )
         return None
 
 
 def raspar_busqueda_parametrizada(
-    session: requests.Session, filtros_usuario: Dict[str, Any]
-) -> List[Dict[str, Any]]:
+    session: requests.Session,
+    filtros_usuario: dict[str, Any],
+) -> list[dict[str, Any]]:
     url_submit = f"{constants.BASE_URL}/siped/expediente/buscar/submit.php"
 
     payload = {
@@ -310,7 +338,9 @@ def raspar_busqueda_parametrizada(
             if not expedientes_pagina:
                 break
 
-            ids_actuales = [e.get("expediente") for e in expedientes_pagina if e.get("expediente")]
+            ids_actuales = [
+                e.get("expediente") for e in expedientes_pagina if e.get("expediente")
+            ]
             if vistos.intersection(ids_actuales):
                 break
 

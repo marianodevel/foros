@@ -10,62 +10,69 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.staticfiles import finders
-from django.db.models import Count, F, Max, Prefetch, Q
-from django.http import FileResponse, Http404, HttpResponse, JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.db.models import Count
+from django.db.models import F
+from django.db.models import Max
+from django.db.models import Prefetch
+from django.db.models import Q
+from django.http import FileResponse
+from django.http import Http404
+from django.http import HttpResponse
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.shortcuts import redirect
+from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import gestor_almacenamiento, gestor_tareas, session_manager
+from . import gestor_almacenamiento
+from . import gestor_tareas
+from . import session_manager
 from .catalogos.dependencias import DEPENDENCIAS_POR_LOCALIDAD
 from .cripto import cifrar_cookies
 from .exceptions import SesionSIPEDExpirada
 from .fechas import formatear_fecha_hora_intranet
 from .fechas import formatear_fecha_intranet
-from .forms import (
-    BusquedaAvanzadaForm,
-    DescargaPublicaForm,
-    LoginForm,
-    SincronizacionIndividualForm,
-)
-from .models import (
-    DocumentoAdjunto,
-    Expediente,
-    Movimiento,
-    NovedadSIPED,
-    ReporteBusqueda,
-    SesionSIPED,
-    SuscripcionPush,
-)
-from .push import desuscribir_push, enviar_push_test, suscribir_push
-from .tasks import (
-    busqueda_avanzada_task,
-    descarga_publica_task,
-    sincronizacion_individual_task,
-    sincronizacion_publica_task,
-    sincronizar_documentos_task,
-    sincronizar_expedientes_task,
-    sincronizar_movimientos_task,
-)
+from .forms import BusquedaAvanzadaForm
+from .forms import DescargaPublicaForm
+from .forms import LoginForm
+from .forms import SincronizacionIndividualForm
+from .models import DocumentoAdjunto
+from .models import Expediente
+from .models import Movimiento
+from .models import NovedadSIPED
+from .models import ReporteBusqueda
+from .models import SesionSIPED
+from .models import SuscripcionPush
+from .push import desuscribir_push
+from .push import enviar_push_test
+from .push import suscribir_push
+from .tasks import busqueda_avanzada_task
+from .tasks import descarga_publica_task
+from .tasks import sincronizacion_individual_task
+from .tasks import sincronizacion_publica_task
+from .tasks import sincronizar_documentos_task
+from .tasks import sincronizar_expedientes_task
+from .tasks import sincronizar_movimientos_task
 
 logger = logging.getLogger(__name__)
 
 # R1: mapa centralizado — evita repetir el mismo dict en cuatro funciones distintas
 MAPA_FASES = {
-    "fase_1":                 "sincronizar_expedientes",
-    "fase_2":                 "sincronizar_movimientos",
-    "fase_3":                 "sincronizar_documentos",
-    "fase_unico":             "sincronizacion_individual",
-    "fase_publica":           "sincronizacion_publica",
+    "fase_1": "sincronizar_expedientes",
+    "fase_2": "sincronizar_movimientos",
+    "fase_3": "sincronizar_documentos",
+    "fase_unico": "sincronizacion_individual",
+    "fase_publica": "sincronizacion_publica",
     "fase_busqueda_avanzada": "busqueda_avanzada",
-    "fase_descarga_publica":  "descarga_publica",
+    "fase_descarga_publica": "descarga_publica",
 }
 
 MAPA_TAREAS_CELERY = {
-    "fase_1":       sincronizar_expedientes_task,
-    "fase_2":       sincronizar_movimientos_task,
-    "fase_3":       sincronizar_documentos_task,
+    "fase_1": sincronizar_expedientes_task,
+    "fase_2": sincronizar_movimientos_task,
+    "fase_3": sincronizar_documentos_task,
     "fase_publica": sincronizacion_publica_task,
 }
 
@@ -79,15 +86,20 @@ def _login_destino(request) -> str:
 
 def siped_login_required(view_func):
     """Decorador para restringir el acceso a usuarios sin sesión activa en SIPED."""
+
     @wraps(view_func)
     def _wrapped_view(request, *args, **kwargs):
         if (
             "siped_cookies" not in request.session
             or "siped_username" not in request.session
         ):
-            messages.warning(request, "Por favor, inicia sesión para acceder a esta página.")
+            messages.warning(
+                request,
+                "Por favor, inicia sesión para acceder a esta página.",
+            )
             return redirect(_login_destino(request))
         return view_func(request, *args, **kwargs)
+
     return _wrapped_view
 
 
@@ -190,33 +202,25 @@ def login_view(
                 return redirect(destino)
 
             logger.warning("Login fallido para usuario: %s", username)
-            messages.error(request, "Error de autenticación. Usuario o contraseña incorrectos.")
+            messages.error(
+                request,
+                "Error de autenticación. Usuario o contraseña incorrectos.",
+            )
     else:
         form = LoginForm()
 
     es_movil = _es_movil(plantilla)
-    if es_movil:
-        form.fields["username"].widget.attrs.update(
-            {
-                "autocomplete": "username",
-                "autocapitalize": "none",
-                "spellcheck": "false",
-            },
-        )
-        form.fields["password"].widget.attrs.update(
-            {"autocomplete": "current-password"},
-        )
-        for nombre_campo, error in (
-            ("username", "error-username"),
-            ("password", "error-password"),
-        ):
-            if form.errors.get(nombre_campo):
-                form.fields[nombre_campo].widget.attrs.update(
-                    {
-                        "aria-describedby": error,
-                        "aria-invalid": "true",
-                    },
-                )
+    for nombre_campo, error in (
+        ("username", "error-username"),
+        ("password", "error-password"),
+    ):
+        if form.errors.get(nombre_campo):
+            form.fields[nombre_campo].widget.attrs.update(
+                {
+                    "aria-describedby": error,
+                    "aria-invalid": "true",
+                },
+            )
 
     contexto = {
         "form": form,
@@ -363,16 +367,19 @@ def sincronizar(request):
 
     # R12: una sola query en lugar de .exists() + .count() por separado
     total_maestro = Expediente.objects.filter(
-        usuario_asignado=usuario, origen="PRIVADO",
+        usuario_asignado=usuario,
+        origen="PRIVADO",
     ).count()
     existe_maestro = total_maestro > 0
 
     existe_movimientos = Movimiento.objects.filter(
-        expediente__usuario_asignado=usuario, expediente__origen="PRIVADO",
+        expediente__usuario_asignado=usuario,
+        expediente__origen="PRIVADO",
     ).exists()
 
     existe_publico_csv = Expediente.objects.filter(
-        usuario_asignado=usuario, origen="PUBLICO",
+        usuario_asignado=usuario,
+        origen="PUBLICO",
     ).exists()
     expedientes_disponibles = Expediente.objects.filter(
         usuario_asignado=usuario,
@@ -383,7 +390,9 @@ def sincronizar(request):
     for clave_plantilla, nombre_real in MAPA_FASES.items():
         id_tarea = gestor_tareas.obtener_id_tarea(usuario, nombre_real)
         estados_tareas[clave_plantilla] = gestor_tareas.obtener_estado_tarea(
-            id_tarea, usuario, nombre_real,
+            id_tarea,
+            usuario,
+            nombre_real,
         )
 
     form_busqueda = BusquedaAvanzadaForm()
@@ -459,25 +468,31 @@ def iniciar_fase(request, nombre_fase):
         messages.error(request, f"Fase '{nombre_fase}' no reconocida.")
         return render(request, "siped/_fragmento_mensajes.html")
 
-    nombre_real  = MAPA_FASES[nombre_fase]
+    nombre_real = MAPA_FASES[nombre_fase]
     tarea_celery = MAPA_TAREAS_CELERY[nombre_fase]
     usuario = request.session["siped_username"]
-    
+
     estado_actual = gestor_tareas.obtener_estado_tarea(
-        gestor_tareas.obtener_id_tarea(usuario, nombre_real), usuario, nombre_real,
+        gestor_tareas.obtener_id_tarea(usuario, nombre_real),
+        usuario,
+        nombre_real,
     )
 
     if estado_actual["estado"] in ["PENDING", "STARTED", "RETRY"]:
-        messages.warning(request, f"El proceso {nombre_real.replace('_', ' ')} ya está en curso.")
+        messages.warning(
+            request,
+            f"El proceso {nombre_real.replace('_', ' ')} ya está en curso.",
+        )
         return render(request, "siped/_fragmento_mensajes.html")
 
     tarea = tarea_celery.delay(
-        cookies=request.session["siped_cookies"], username=usuario,
+        cookies=request.session["siped_cookies"],
+        username=usuario,
     )
     gestor_tareas.registrar_tarea_iniciada(usuario, nombre_real, tarea.id)
 
     messages.success(request, f"Proceso {nombre_real.replace('_', ' ')} iniciado.")
-    
+
     response = render(request, "siped/_fragmento_mensajes.html")
     response["HX-Trigger"] = f"actualizar_estado_{nombre_fase}"
     return response
@@ -499,20 +514,27 @@ def iniciar_descarga_unico(request):
         return render(request, "siped/_fragmento_mensajes.html")
 
     estado_actual = gestor_tareas.obtener_estado_tarea(
-        gestor_tareas.obtener_id_tarea(usuario, nombre_real), usuario, nombre_real,
+        gestor_tareas.obtener_id_tarea(usuario, nombre_real),
+        usuario,
+        nombre_real,
     )
-    
+
     if estado_actual["estado"] in ["PENDING", "STARTED", "RETRY"]:
         messages.warning(request, "Actualización en curso. Por favor, aguarde.")
         return render(request, "siped/_fragmento_mensajes.html")
 
     tarea = sincronizacion_individual_task.delay(
-        cookies=request.session["siped_cookies"], nro_expediente=nro_expediente, username=usuario,
+        cookies=request.session["siped_cookies"],
+        nro_expediente=nro_expediente,
+        username=usuario,
     )
     gestor_tareas.registrar_tarea_iniciada(usuario, nombre_real, tarea.id)
 
-    messages.success(request, f"Actualizando expediente {nro_expediente} en segundo plano...")
-    
+    messages.success(
+        request,
+        f"Actualizando expediente {nro_expediente} en segundo plano...",
+    )
+
     response = render(request, "siped/_fragmento_mensajes.html")
     response["HX-Trigger"] = f"actualizar_estado_{nombre_fase}"
     return response
@@ -527,9 +549,11 @@ def iniciar_busqueda_avanzada(request):
     nombre_real = "busqueda_avanzada"
     usuario = request.session["siped_username"]
     nombre_fase = "fase_busqueda_avanzada"
-    
+
     estado_actual = gestor_tareas.obtener_estado_tarea(
-        gestor_tareas.obtener_id_tarea(usuario, nombre_real), usuario, nombre_real,
+        gestor_tareas.obtener_id_tarea(usuario, nombre_real),
+        usuario,
+        nombre_real,
     )
 
     if estado_actual["estado"] in ["PENDING", "STARTED", "RETRY"]:
@@ -540,7 +564,10 @@ def iniciar_busqueda_avanzada(request):
     # y campos inválidos directamente al worker de Celery
     form = BusquedaAvanzadaForm(request.POST)
     if not form.is_valid():
-        messages.error(request, "Parámetros de búsqueda inválidos. Revise los campos e intente nuevamente.")
+        messages.error(
+            request,
+            "Parámetros de búsqueda inválidos. Revise los campos e intente nuevamente.",
+        )
         return render(request, "siped/_fragmento_mensajes.html")
 
     tarea = busqueda_avanzada_task.delay(
@@ -551,7 +578,7 @@ def iniciar_busqueda_avanzada(request):
     gestor_tareas.registrar_tarea_iniciada(usuario, nombre_real, tarea.id)
 
     messages.success(request, "Búsqueda iniciada.")
-    
+
     response = render(request, "siped/_fragmento_mensajes.html")
     response["HX-Trigger"] = f"actualizar_estado_{nombre_fase}"
     return response
@@ -573,9 +600,11 @@ def iniciar_descarga_publico(request):
         return render(request, "siped/_fragmento_mensajes.html")
 
     estado_actual = gestor_tareas.obtener_estado_tarea(
-        gestor_tareas.obtener_id_tarea(usuario, nombre_real), usuario, nombre_real,
+        gestor_tareas.obtener_id_tarea(usuario, nombre_real),
+        usuario,
+        nombre_real,
     )
-    
+
     if estado_actual["estado"] in ["PENDING", "STARTED", "RETRY"]:
         messages.warning(request, "Descarga pública en curso.")
         return render(request, "siped/_fragmento_mensajes.html")
@@ -588,7 +617,7 @@ def iniciar_descarga_publico(request):
     gestor_tareas.registrar_tarea_iniciada(usuario, nombre_real, tarea.id)
 
     messages.success(request, "Iniciando descarga pública...")
-    
+
     response = render(request, "siped/_fragmento_mensajes.html")
     response["HX-Trigger"] = f"actualizar_estado_{nombre_fase}"
     return response
@@ -629,9 +658,11 @@ def fragmento_estado(request, nombre_fase):
     usuario = request.session.get("siped_username")
     # R1: usar constante de módulo en lugar del dict local
     nombre_real = MAPA_FASES.get(nombre_fase, nombre_fase)
-    
+
     estado = gestor_tareas.obtener_estado_tarea(
-        gestor_tareas.obtener_id_tarea(usuario, nombre_real), usuario, nombre_real,
+        gestor_tareas.obtener_id_tarea(usuario, nombre_real),
+        usuario,
+        nombre_real,
     )
 
     if estado.get("sesion_expirada"):
@@ -644,14 +675,18 @@ def fragmento_estado(request, nombre_fase):
         response["HX-Redirect"] = reverse(_login_destino(request))
         return response
 
-    response = render(request, "siped/_fragmento_estado.html", {"id_fase": nombre_fase, "estado": estado})
-    
+    response = render(
+        request,
+        "siped/_fragmento_estado.html",
+        {"id_fase": nombre_fase, "estado": estado},
+    )
+
     if estado.get("recargar"):
         if nombre_fase == "fase_1":
             response["HX-Refresh"] = "true"
         else:
             response["HX-Trigger"] = "actualizar_listas"
-        
+
     return response
 
 
@@ -666,28 +701,40 @@ def fragmento_pdfs(request):
 def fragmento_busquedas(request):
     usuario = request.session.get("siped_username")
     lista_busquedas = gestor_almacenamiento.listar_reportes_busqueda(usuario)
-    return render(request, "siped/_fragmento_busquedas.html", {"lista_busquedas": lista_busquedas})
+    return render(
+        request,
+        "siped/_fragmento_busquedas.html",
+        {"lista_busquedas": lista_busquedas},
+    )
 
 
 @siped_login_required
 def descargar_archivo(request, tipo, nombre_archivo):
     usuario = request.session.get("siped_username")
-    
+
     if tipo == "documentos":
         doc = DocumentoAdjunto.objects.filter(
-            expediente__usuario_asignado=usuario, 
+            expediente__usuario_asignado=usuario,
             nombre_original=nombre_archivo,
         ).first()
         if doc and doc.archivo:
-            return FileResponse(doc.archivo.open(), as_attachment=True, filename=nombre_archivo)
-            
+            return FileResponse(
+                doc.archivo.open(),
+                as_attachment=True,
+                filename=nombre_archivo,
+            )
+
     elif tipo == "maestro" and nombre_archivo.startswith("busqueda_"):
         reporte = ReporteBusqueda.objects.filter(
-            usuario_asignado=usuario, 
+            usuario_asignado=usuario,
             archivo_csv__endswith=nombre_archivo,
         ).first()
         if reporte and reporte.archivo_csv:
-            return FileResponse(reporte.archivo_csv.open(), as_attachment=True, filename=nombre_archivo)
+            return FileResponse(
+                reporte.archivo_csv.open(),
+                as_attachment=True,
+                filename=nombre_archivo,
+            )
 
     raise Http404("El archivo solicitado no existe o no tiene permisos para acceder.")
 
@@ -714,12 +761,16 @@ def validar_descarga_expediente(request):
 
     if not doc or not doc.archivo:
         messages.warning(
-            request, 
-            f"No hay documento consolidado para el expediente {nro_expediente}. Ejecute la sincronización primero.",
+            request,
+            (
+                f"No hay documento consolidado para el expediente {nro_expediente}. "
+                "Ejecute la sincronización primero."
+            ),
         )
         return render(request, "siped/_fragmento_mensajes.html")
 
-    # Si todo es correcto, devolvemos un 200 vacío pero inyectamos la orden de descarga en las cabeceras.
+    # Si todo es correcto, devolvemos un 200 vacío
+    # pero inyectamos la orden de descarga en las cabeceras.
     response = HttpResponse()
     url_descarga = reverse("siped:descargar_por_expediente", args=[nro_expediente])
     response["HX-Trigger"] = json.dumps({"iniciar_descarga_archivo": url_descarga})
@@ -728,46 +779,66 @@ def validar_descarga_expediente(request):
 
 @siped_login_required
 def descargar_por_expediente(request, nro_expediente):
-    """Descarga directa (sólo accesible si el validador lo permitió o navegando manualmente)."""
+    """Descarga directa (sólo accesible si el validador lo permitió
+    o si se navega manualmente).
+    """
     usuario = request.session.get("siped_username")
-    
+
     doc = DocumentoAdjunto.objects.filter(
         expediente__usuario_asignado=usuario,
         expediente__numero_expediente=nro_expediente,
         es_consolidado=True,
     ).first()
-    
+
     if not doc or not doc.archivo:
         messages.error(request, "El archivo solicitado ya no se encuentra disponible.")
         return redirect("siped:indice")
-        
-    return FileResponse(doc.archivo.open(), as_attachment=True, filename=doc.nombre_original)
+
+    return FileResponse(
+        doc.archivo.open(),
+        as_attachment=True,
+        filename=doc.nombre_original,
+    )
 
 
 @siped_login_required
 def exportar_expedientes_csv(request):
     usuario = request.session.get("siped_username")
-    expedientes = Expediente.objects.filter(usuario_asignado=usuario, origen="PRIVADO").order_by("numero_expediente")
+    expedientes = Expediente.objects.filter(
+        usuario_asignado=usuario,
+        origen="PRIVADO",
+    ).order_by("numero_expediente")
 
-    response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="lista_expedientes_privados.csv"'
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = (
+        'attachment; filename="lista_expedientes_privados.csv"'
+    )
 
     writer = csv.writer(response)
-    writer.writerow([
-        'Numero Expediente', 'Caratula', 'Dependencia', 
-        'Secretaria', 'Estado', 'Ultimo Movimiento', 'Localidad',
-    ])
+    writer.writerow(
+        [
+            "Numero Expediente",
+            "Caratula",
+            "Dependencia",
+            "Secretaria",
+            "Estado",
+            "Ultimo Movimiento",
+            "Localidad",
+        ],
+    )
 
     for exp in expedientes:
-        writer.writerow([
-            exp.numero_expediente,
-            exp.caratula,
-            exp.dependencia,
-            exp.secretaria,
-            exp.estado,
-            formatear_fecha_intranet(exp.fecha_ult_mov),
-            exp.localidad,
-        ])
+        writer.writerow(
+            [
+                exp.numero_expediente,
+                exp.caratula,
+                exp.dependencia,
+                exp.secretaria,
+                exp.estado,
+                formatear_fecha_intranet(exp.fecha_ult_mov),
+                exp.localidad,
+            ],
+        )
 
     return response
 
@@ -785,20 +856,29 @@ def exportar_expedientes_publicos_csv(request):
     response["Content-Disposition"] = 'attachment; filename="expedientes_publicos.csv"'
 
     writer = csv.writer(response)
-    writer.writerow([
-        "Numero Expediente", "Caratula", "Localidad",
-        "Dependencia", "Secretaria", "Fecha Alta", "Origen",
-    ])
+    writer.writerow(
+        [
+            "Numero Expediente",
+            "Caratula",
+            "Localidad",
+            "Dependencia",
+            "Secretaria",
+            "Fecha Alta",
+            "Origen",
+        ],
+    )
     for exp in expedientes:
-        writer.writerow([
-            exp.numero_expediente,
-            exp.caratula,
-            exp.localidad,
-            exp.dependencia,
-            exp.secretaria,
-            formatear_fecha_intranet(exp.fecha_ult_mov),
-            exp.origen,
-        ])
+        writer.writerow(
+            [
+                exp.numero_expediente,
+                exp.caratula,
+                exp.localidad,
+                exp.dependencia,
+                exp.secretaria,
+                formatear_fecha_intranet(exp.fecha_ult_mov),
+                exp.origen,
+            ],
+        )
 
     return response
 
@@ -926,8 +1006,6 @@ def dashboard(request):
     )
 
 
-
-
 @siped_login_required
 def debug_expediente(request, nro_expediente):
     # R10: solo accesible en entornos de desarrollo o para usuarios staff
@@ -935,14 +1013,23 @@ def debug_expediente(request, nro_expediente):
         raise Http404
     usuario = request.session.get("siped_username")
     try:
-        exp = Expediente.objects.get(usuario_asignado=usuario, numero_expediente=nro_expediente)
+        exp = Expediente.objects.get(
+            usuario_asignado=usuario,
+            numero_expediente=nro_expediente,
+        )
         movs = exp.movimientos.all().order_by("-id")[:15]
-        
+
         html = "<div style='font-family: sans-serif; padding: 20px;'>"
         html += f"<h2>Diagnóstico de Expediente: {nro_expediente}</h2>"
-        html += f"<p><strong>Total de movimientos registrados en la BD:</strong> {exp.movimientos.count()}</p>"
+        html += (
+            "<p><strong>Total de movimientos registrados en la BD:</strong> "
+            f"{exp.movimientos.count()}</p>"
+        )
         html += "<h3>Últimos 15 movimientos:</h3>"
-        html += "<table border='1' cellpadding='8' style='border-collapse: collapse; text-align: left;'>"
+        html += (
+            "<table border='1' cellpadding='8' "
+            "style='border-collapse: collapse; text-align: left;'>"
+        )
         html += (
             "<tr style='background-color: #f2f2f2;'>"
             "<th>Código</th><th>Fecha</th><th>Tiene Link PDF</th>"
@@ -968,9 +1055,13 @@ def debug_expediente(request, nro_expediente):
 
         html += "</table></div>"
         return HttpResponse(html)
-        
+
     except Expediente.DoesNotExist:
-        return HttpResponse(f"Expediente '{nro_expediente}' no encontrado en la base de datos para el usuario '{usuario}'.")
+        return HttpResponse(
+            f"Expediente '{nro_expediente}' no encontrado "
+            f"en la base de datos para el usuario '{usuario}'.",
+        )
+
 
 # ---- PWA móvil (Fase 1 y 2) ----
 
@@ -989,6 +1080,7 @@ DESCRIPCIONES_FASES_MOVIL = {
 
 def movel_login_required(view_func):
     """Exige sesión local y confirma contra la intranet que siga vigente."""
+
     @wraps(view_func)
     def _wrapped_view(request, *args, **kwargs):
         if (
@@ -1014,7 +1106,9 @@ def _contexto_movil(request) -> dict:
     for clave_plantilla, nombre_real in MAPA_FASES.items():
         id_tarea = gestor_tareas.obtener_id_tarea(usuario, nombre_real)
         estados_tareas[clave_plantilla] = gestor_tareas.obtener_estado_tarea(
-            id_tarea, usuario, nombre_real,
+            id_tarea,
+            usuario,
+            nombre_real,
         )
 
     sesion = SesionSIPED.objects.filter(username_intranet=usuario).first()
@@ -1023,13 +1117,17 @@ def _contexto_movil(request) -> dict:
         "usuario": usuario,
         "lista_pdf": gestor_almacenamiento.listar_documentos_pdf(usuario),
         "total_maestro": Expediente.objects.filter(
-            usuario_asignado=usuario, origen="PRIVADO",
+            usuario_asignado=usuario,
+            origen="PRIVADO",
         ).count(),
         "existe_movimientos": Movimiento.objects.filter(
-            expediente__usuario_asignado=usuario, expediente__origen="PRIVADO",
+            expediente__usuario_asignado=usuario,
+            expediente__origen="PRIVADO",
         ).exists(),
         "total_novedades": NovedadSIPED.objects.filter(
-            usuario_asignado=usuario, procesada=True, vista=False,
+            usuario_asignado=usuario,
+            procesada=True,
+            vista=False,
         ).count(),
         "sesion_siped": sesion,
         "sesion_activa": bool(
@@ -1079,7 +1177,8 @@ def movel_dashboard(request):
             "busqueda_inicial": request.GET.get("buscar", "").strip(),
             "expedientes": (
                 Expediente.objects.filter(
-                    usuario_asignado=ctx["usuario"], origen="PRIVADO",
+                    usuario_asignado=ctx["usuario"],
+                    origen="PRIVADO",
                 )
                 .annotate(cantidad_movimientos=Count("movimientos"))
                 .order_by(F("fecha_ult_mov").desc(nulls_last=True), "-id")
@@ -1175,9 +1274,7 @@ def movel_novedades(request):
             novedad.movimientos_mostrados = novedad.movimientos_vinculados
             novedad.movimientos_es_fallback = False
         else:
-            novedad.movimientos_mostrados = (
-                novedad.expediente.movimientos_recientes[:3]
-            )
+            novedad.movimientos_mostrados = novedad.expediente.movimientos_recientes[:3]
             novedad.movimientos_es_fallback = True
     ctx.update(
         {
@@ -1194,7 +1291,8 @@ def movel_novedades(request):
 def movel_marcar_novedades(request):
     """Marca las novedades como vistas y vuelve a la pestaña móvil."""
     NovedadSIPED.objects.filter(
-        usuario_asignado=request.session["siped_username"], vista=False,
+        usuario_asignado=request.session["siped_username"],
+        vista=False,
     ).update(vista=True)
     messages.success(request, "Novedades marcadas como vistas.")
     return redirect("siped:movel_novedades")
@@ -1248,7 +1346,8 @@ def movel_perfil(request):
             "titulo": "Perfil",
             "sesion": ctx["sesion_siped"],
             "suscripciones_push": SuscripcionPush.objects.filter(
-                usuario=ctx["usuario"], activa=True,
+                usuario=ctx["usuario"],
+                activa=True,
             ).count(),
             "vapid_public_key": settings.VAPID_PUBLIC_KEY,
             "push_configurado": bool(

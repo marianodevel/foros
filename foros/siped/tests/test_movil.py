@@ -81,7 +81,8 @@ class TestVistasMoviles:
         assert respuesta.url == reverse("siped:movel_login")
 
     def test_sesion_remota_vencida_llega_al_login_movil(
-        self, cliente_movil,
+        self,
+        cliente_movil,
     ) -> None:
         with patch("foros.siped.views._sesion_remota_valida", return_value=False):
             respuesta = cliente_movil.get(reverse("siped:movel_index"))
@@ -91,7 +92,10 @@ class TestVistasMoviles:
         assert "siped_cookies" not in cliente_movil.session
 
     def test_inicio_muestra_resumen_y_novedades(
-        self, cliente_movil, sesion_remota_valida, novedad,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        novedad,
     ) -> None:
         respuesta = cliente_movil.get(reverse("siped:movel_index"))
 
@@ -102,7 +106,10 @@ class TestVistasMoviles:
         assert "csrftoken" in respuesta.cookies
 
     def test_expedientes_lista_los_del_usuario(
-        self, cliente_movil, sesion_remota_valida, expediente,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        expediente,
     ) -> None:
         respuesta = cliente_movil.get(reverse("siped:movel_dashboard"))
 
@@ -112,17 +119,24 @@ class TestVistasMoviles:
         assert "PEREZ C GOMEZ" in contenido
 
     def test_expedientes_respeta_la_busqueda_inicial(
-        self, cliente_movil, sesion_remota_valida, expediente,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        expediente,
     ) -> None:
         respuesta = cliente_movil.get(
-            reverse("siped:movel_dashboard"), {"buscar": "123"},
+            reverse("siped:movel_dashboard"),
+            {"buscar": "123"},
         )
 
         assert respuesta.status_code == 200
         assert 'value="123"' in respuesta.content.decode()
 
     def test_novedades_agrupa_por_fecha(
-        self, cliente_movil, sesion_remota_valida, novedad,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        novedad,
     ) -> None:
         respuesta = cliente_movil.get(reverse("siped:movel_novedades"))
 
@@ -130,7 +144,10 @@ class TestVistasMoviles:
         assert "Hoy" in respuesta.content.decode()
 
     def test_novedades_y_marcar_vistas(
-        self, cliente_movil, sesion_remota_valida, novedad,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        novedad,
     ) -> None:
         respuesta = cliente_movil.get(reverse("siped:movel_novedades"))
         assert respuesta.status_code == 200
@@ -146,17 +163,27 @@ class TestVistasMoviles:
         assert novedad.vista is True
 
     def test_expedientes_enlaza_la_tarjeta_al_detalle(
-        self, cliente_movil, sesion_remota_valida, expediente,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        expediente,
     ) -> None:
         respuesta = cliente_movil.get(reverse("siped:movel_dashboard"))
 
         assert respuesta.status_code == HTTPStatus.OK
-        assert reverse(
-            "siped:movel_expediente", args=[expediente.pk],
-        ) in respuesta.content.decode()
+        assert (
+            reverse(
+                "siped:movel_expediente",
+                args=[expediente.pk],
+            )
+            in respuesta.content.decode()
+        )
 
     def test_expediente_detalle_muestra_el_texto_del_movimiento(
-        self, cliente_movil, sesion_remota_valida, expediente,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        expediente,
     ) -> None:
         Movimiento.objects.create(
             expediente=expediente,
@@ -178,7 +205,9 @@ class TestVistasMoviles:
         assert "TEXTO COMPLETO DEL MOVIMIENTO" in contenido
 
     def test_expediente_de_otro_usuario_da_404(
-        self, cliente_movil, sesion_remota_valida,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
     ) -> None:
         ajeno = Expediente.objects.create(
             usuario_asignado="otro",
@@ -193,7 +222,9 @@ class TestVistasMoviles:
         assert respuesta.status_code == HTTPStatus.NOT_FOUND
 
     def test_expediente_publico_da_404(
-        self, cliente_movil, sesion_remota_valida,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
     ) -> None:
         publico = Expediente.objects.create(
             usuario_asignado="abogado",
@@ -209,7 +240,10 @@ class TestVistasMoviles:
         assert respuesta.status_code == HTTPStatus.NOT_FOUND
 
     def test_detalle_marca_expedientes_como_pestana_activa(
-        self, cliente_movil, sesion_remota_valida, expediente,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        expediente,
     ) -> None:
         respuesta = cliente_movil.get(
             reverse("siped:movel_expediente", args=[expediente.pk]),
@@ -219,7 +253,10 @@ class TestVistasMoviles:
         assert 'aria-current="page"' in respuesta.content.decode()
 
     def test_novedades_muestra_los_movimientos_vinculados(
-        self, cliente_movil, sesion_remota_valida, novedad,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        novedad,
     ) -> None:
         novedad.detalle = "Detalle de la novedad"
         novedad.save()
@@ -247,7 +284,10 @@ class TestVistasMoviles:
         assert "Detalle de la novedad" in contenido
 
     def test_novedades_sin_vinculo_usa_los_ultimos_movimientos(
-        self, cliente_movil, sesion_remota_valida, novedad,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        novedad,
     ) -> None:
         Movimiento.objects.create(
             expediente=novedad.expediente,
@@ -264,7 +304,10 @@ class TestVistasMoviles:
         assert "Últimos movimientos" in contenido
 
     def test_fallback_limita_a_tres_y_al_expediente_de_la_novedad(
-        self, cliente_movil, sesion_remota_valida, novedad,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        novedad,
     ) -> None:
         ahora = timezone.now()
         for indice in range(4):
@@ -298,7 +341,10 @@ class TestVistasMoviles:
         assert "MOVIMIENTO DE OTRO EXPEDIENTE" not in contenido
 
     def test_fallback_no_hace_una_consulta_por_novedad(
-        self, cliente_movil, sesion_remota_valida, novedad,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        novedad,
     ) -> None:
         Movimiento.objects.create(
             expediente=novedad.expediente,
@@ -324,7 +370,9 @@ class TestVistasMoviles:
         assert len(cinco_novedades) == len(una_novedad)
 
     def test_novedades_oculta_expedientes_publicos(
-        self, cliente_movil, sesion_remota_valida,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
     ) -> None:
         publico = Expediente.objects.create(
             usuario_asignado="abogado",
@@ -345,7 +393,9 @@ class TestVistasMoviles:
         assert "777/2024" not in respuesta.content.decode()
 
     def test_inicio_oculta_novedades_de_expedientes_publicos(
-        self, cliente_movil, sesion_remota_valida,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
     ) -> None:
         publico = Expediente.objects.create(
             usuario_asignado="abogado",
@@ -366,7 +416,9 @@ class TestVistasMoviles:
         assert "666/2024" not in respuesta.content.decode()
 
     def test_sincronizar_muestra_las_fases(
-        self, cliente_movil, sesion_remota_valida,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
     ) -> None:
         respuesta = cliente_movil.get(reverse("siped:movel_sincronizar"))
 
@@ -378,7 +430,8 @@ class TestVistasMoviles:
         assert 'hx-get="/siped/m/fragmento/estado/fase_1/"' in contenido
 
     def test_fragmento_fase_renderiza_el_estado(
-        self, cliente_movil,
+        self,
+        cliente_movil,
     ) -> None:
         with patch(
             "foros.siped.views.gestor_tareas.obtener_estado_tarea",
@@ -394,7 +447,8 @@ class TestVistasMoviles:
         assert "chip-ok" in contenido
 
     def test_fragmento_fase_recarga_al_terminar(
-        self, cliente_movil,
+        self,
+        cliente_movil,
     ) -> None:
         with patch(
             "foros.siped.views.gestor_tareas.obtener_estado_tarea",
@@ -411,7 +465,8 @@ class TestVistasMoviles:
         assert respuesta["HX-Refresh"] == "true"
 
     def test_fragmento_fase_desconocida_da_404(
-        self, cliente_movil,
+        self,
+        cliente_movil,
     ) -> None:
         respuesta = cliente_movil.get(
             reverse("siped:movel_fragmento_fase", args=["fase_x"]),
@@ -420,7 +475,10 @@ class TestVistasMoviles:
         assert respuesta.status_code == 404
 
     def test_perfil_muestra_el_estado_de_push(
-        self, cliente_movil, sesion_remota_valida, suscripcion,
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        suscripcion,
     ) -> None:
         respuesta = cliente_movil.get(reverse("siped:movel_perfil"))
 
@@ -428,10 +486,44 @@ class TestVistasMoviles:
         contenido = respuesta.content.decode()
         assert 'id="push-config"' in contenido
         assert 'id="push-toggle"' in contenido
+        assert "switch" in contenido
         assert 'data-suscripciones="1"' in contenido
+        assert '<dialog class="dialogo"' in contenido
+        assert 'id="movil-confirm-dialog"' in contenido
+
+    def test_movil_incluye_color_scheme_search_y_progreso_nativo(
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        expediente,
+    ) -> None:
+        resp_exp = cliente_movil.get(reverse("siped:movel_dashboard"))
+        html_exp = resp_exp.content.decode()
+
+        assert '<meta name="color-scheme" content="light dark"' in html_exp
+        assert '<search class="buscador">' in html_exp
+        assert 'enterkeyhint="search"' in html_exp
+        assert "htmx.org" not in html_exp
+
+        resp_sync = cliente_movil.get(reverse("siped:movel_sincronizar"))
+        html_sync = resp_sync.content.decode()
+        assert "htmx.org@1.9.10" in html_sync
+        assert "hx-on::" not in html_sync
+
+        with patch(
+            "foros.siped.views.gestor_tareas.obtener_estado_tarea",
+            return_value={"estado": "STARTED", "resultado": "Ejecutando"},
+        ):
+            resp_fase = cliente_movil.get(
+                reverse("siped:movel_fragmento_fase", args=["fase_1"]),
+            )
+        html_fase = resp_fase.content.decode()
+        assert '<progress class="progreso-nativo"' in html_fase
+        assert 'role="status"' not in html_fase
 
     def test_login_movil_renderiza_y_redirige(
-        self, client,
+        self,
+        client,
     ) -> None:
         formulario = client.get(reverse("siped:movel_login"))
         assert formulario.status_code == 200
@@ -453,7 +545,8 @@ class TestVistasMoviles:
 
 class TestPushEndpoints:
     def test_suscribir_guarda_el_dispositivo(
-        self, cliente_movil,
+        self,
+        cliente_movil,
     ) -> None:
         respuesta = cliente_movil.post(
             reverse("siped:movel_push_suscribir"),
@@ -485,7 +578,9 @@ class TestPushEndpoints:
         assert not SuscripcionPush.objects.exists()
 
     def test_desuscribir_elimina_el_dispositivo(
-        self, cliente_movil, suscripcion,
+        self,
+        cliente_movil,
+        suscripcion,
     ) -> None:
         respuesta = cliente_movil.post(
             reverse("siped:movel_push_desuscribir"),
@@ -502,7 +597,9 @@ class TestPushEndpoints:
         VAPID_SUBJECT="mailto:test@example.com",
     )
     def test_push_de_prueba_envia_y_registra(
-        self, cliente_movil, suscripcion,
+        self,
+        cliente_movil,
+        suscripcion,
     ) -> None:
         with patch("foros.siped.push.webpush") as enviar:
             respuesta = cliente_movil.post(reverse("siped:movel_push_test"))
@@ -532,7 +629,8 @@ class TestEnvioPush:
         assert not SuscripcionPush.objects.exists()
 
     def test_encola_resumen_solo_si_hay_dispositivos(
-        self, suscripcion,
+        self,
+        suscripcion,
     ) -> None:
         with patch(
             "foros.siped.fases.polling_cambios.current_app.send_task",

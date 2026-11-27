@@ -28,7 +28,7 @@ def _error(mensaje: str, status: int = 400) -> JsonResponse:
 def _payload_json(request) -> dict | None:
     try:
         datos = json.loads(request.body)
-    except (json.JSONDecodeError, TypeError, UnicodeDecodeError):
+    except json.JSONDecodeError, TypeError, UnicodeDecodeError:
         return None
     return datos if isinstance(datos, dict) else None
 
@@ -112,7 +112,8 @@ def enviar_push_a_usuario(usuario: str, payload: dict) -> dict:
         SuscripcionPush.objects.filter(usuario=usuario, activa=True),
     )
     enviados = sum(
-        1 for suscripcion in suscripciones
+        1
+        for suscripcion in suscripciones
         if _enviar_a_suscripcion(suscripcion, payload)
     )
     return {

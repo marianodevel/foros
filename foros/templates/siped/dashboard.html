@@ -1,20 +1,22 @@
 {% extends "siped/base.html" %}
 
-{% block title %}Expedientes - SIPED{% endblock %}
+{% block title %}Expedientes - SIPED{% endblock title %}
 
 {% block header %}
-    {% include 'siped/components/_navbar.html' %}
-{% endblock %}
+  {% include 'siped/components/_navbar.html' %}
+{% endblock header %}
 
 {% block siped_content %}
-{% include 'siped/components/_tabs.html' %}
+  {% include 'siped/components/_tabs.html' %}
 
-<div class="card shadow-sm border-primary">
-    <div class="card-header bg-primary text-white fw-bold">
-        <i class="bi bi-folder2-open me-2"></i> Mis Expedientes Privados
+  <div class="card shadow-sm border-primary">
+    <div class="card-header bg-primary text-white">
+      <h1 class="h5 mb-0 fw-bold">
+        <i class="bi bi-folder2-open me-2" aria-hidden="true"></i> Mis Expedientes Privados
+      </h1>
     </div>
     <div class="card-body p-0">
-        {% include 'siped/components/_lista_expedientes.html' %}
+      {% include 'siped/components/_lista_expedientes.html' %}
     </div>
-</div>
-{% endblock %}
+  </div>
+{% endblock siped_content %}

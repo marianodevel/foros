@@ -9,7 +9,10 @@ from .catalogos.tipos_juicio import TIPOS_JUICIO
 from .models import Expediente
 
 
-def _obtener_opciones_catalogo(catalogo: dict, texto_vacio: str = "Seleccione...") -> list:
+def _obtener_opciones_catalogo(
+    catalogo: dict,
+    texto_vacio: str = "Seleccione...",
+) -> list:
     """Convierte un diccionario de catálogo en una lista de tuplas para ChoiceField."""
     opciones = [("", texto_vacio)]
     for clave, valor in catalogo.items():
@@ -23,16 +26,34 @@ class LoginForm(forms.Form):
     username = forms.CharField(
         label="Usuario (Intranet)",
         max_length=100,
-        widget=forms.TextInput(attrs={"class": "form-control", "autofocus": True}),
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "autofocus": True,
+                "autocomplete": "username",
+                "autocorrect": "off",
+                "autocapitalize": "none",
+                "spellcheck": "false",
+                "enterkeyhint": "next",
+            },
+        ),
     )
     password = forms.CharField(
         label="Contraseña",
-        widget=forms.PasswordInput(attrs={"class": "form-control"}),
+        widget=forms.PasswordInput(
+            attrs={
+                "class": "form-control",
+                "autocomplete": "current-password",
+                "enterkeyhint": "done",
+            },
+        ),
     )
 
 
 class SincronizacionIndividualForm(forms.Form):
-    """Formulario para seleccionar un expediente privado y actualizar sus movimientos."""
+    """Formulario para seleccionar un expediente privado
+    y actualizar sus movimientos.
+    """
 
     expediente_seleccionado = forms.ModelChoiceField(
         queryset=Expediente.objects.none(),
@@ -45,15 +66,13 @@ class SincronizacionIndividualForm(forms.Form):
         usuario = kwargs.pop("usuario", None)
         super().__init__(*args, **kwargs)
         if usuario:
-            self.fields["expediente_seleccionado"].queryset = (
-                Expediente.objects.filter(
-                    usuario_asignado=usuario,
-                    origen="PRIVADO",
-                ).order_by(F("fecha_ult_mov").desc(nulls_last=True))
-            )
+            self.fields["expediente_seleccionado"].queryset = Expediente.objects.filter(
+                usuario_asignado=usuario,
+                origen="PRIVADO",
+            ).order_by(F("fecha_ult_mov").desc(nulls_last=True))
 
-        self.fields["expediente_seleccionado"].label_from_instance = (
-            lambda obj: f"{obj.numero_expediente} - {obj.caratula}"
+        self.fields["expediente_seleccionado"].label_from_instance = lambda obj: (
+            f"{obj.numero_expediente} - {obj.caratula}"
         )
 
 
@@ -71,15 +90,15 @@ class DescargaPublicaForm(forms.Form):
         usuario = kwargs.pop("usuario", None)
         super().__init__(*args, **kwargs)
         if usuario:
-            self.fields["link_detalle_seleccionado"].queryset = (
-                Expediente.objects.filter(
-                    usuario_asignado=usuario,
-                    origen__in=["PUBLICO", "BUSQUEDA_AVANZADA"],
-                ).order_by(F("fecha_ult_mov").desc(nulls_last=True))
-            )
+            self.fields[
+                "link_detalle_seleccionado"
+            ].queryset = Expediente.objects.filter(
+                usuario_asignado=usuario,
+                origen__in=["PUBLICO", "BUSQUEDA_AVANZADA"],
+            ).order_by(F("fecha_ult_mov").desc(nulls_last=True))
 
-        self.fields["link_detalle_seleccionado"].label_from_instance = (
-            lambda obj: f"{obj.numero_expediente} - {obj.caratula}"
+        self.fields["link_detalle_seleccionado"].label_from_instance = lambda obj: (
+            f"{obj.numero_expediente} - {obj.caratula}"
         )
 
 
@@ -89,15 +108,21 @@ class BusquedaAvanzadaForm(forms.Form):
     # --- Bloque: Expediente ---
     nro_expediente = forms.CharField(
         required=False,
-        widget=forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "Ej: 12345"}),
+        widget=forms.TextInput(
+            attrs={"class": "form-control form-control-sm", "placeholder": "Ej: 12345"},
+        ),
     )
     anio = forms.CharField(
         required=False,
-        widget=forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "Ej: 2023"}),
+        widget=forms.TextInput(
+            attrs={"class": "form-control form-control-sm", "placeholder": "Ej: 2023"},
+        ),
     )
     cmb_documental = forms.CharField(
         required=False,
-        widget=forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "Inc."}),
+        widget=forms.TextInput(
+            attrs={"class": "form-control form-control-sm", "placeholder": "Inc."},
+        ),
     )
 
     # --- Bloque: Carátula ---
@@ -136,14 +161,18 @@ class BusquedaAvanzadaForm(forms.Form):
         label="Localidad",
         choices=_obtener_opciones_catalogo(LOCALIDADES, "Todas las localidades"),
         required=False,
-        widget=forms.Select(attrs={"class": "form-select form-select-sm", "id": "id_localidad"}),
+        widget=forms.Select(
+            attrs={"class": "form-select form-select-sm", "id": "id_localidad"},
+        ),
     )
-    
+
     id_dependencia = forms.ChoiceField(
         label="Dependencia",
         choices=[("", "Todas las dependencias")],
         required=False,
-        widget=forms.Select(attrs={"class": "form-select form-select-sm", "id": "id_dependencia"}),
+        widget=forms.Select(
+            attrs={"class": "form-select form-select-sm", "id": "id_dependencia"},
+        ),
     )
 
     # --- Bloque: Tipo de Juicio ---
@@ -167,7 +196,9 @@ class BusquedaAvanzadaForm(forms.Form):
     )
     fecha_alta_anio_desde = forms.CharField(
         required=False,
-        widget=forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "Año"}),
+        widget=forms.TextInput(
+            attrs={"class": "form-control form-control-sm", "placeholder": "Año"},
+        ),
     )
 
     # --- Bloque: Rango de Fechas (Hasta) ---
@@ -183,7 +214,9 @@ class BusquedaAvanzadaForm(forms.Form):
     )
     fecha_alta_anio_hasta = forms.CharField(
         required=False,
-        widget=forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "Año"}),
+        widget=forms.TextInput(
+            attrs={"class": "form-control form-control-sm", "placeholder": "Año"},
+        ),
     )
 
     # --- Bloque: Filtros Adicionales ---

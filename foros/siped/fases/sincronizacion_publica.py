@@ -1,11 +1,12 @@
 """Módulo para la extracción masiva de expedientes de acceso público."""
 
 import logging
-from typing import Any, Dict
+from typing import Any
 
 import requests
 
-from .. import gestor_almacenamiento, scraper_tasks
+from .. import gestor_almacenamiento
+from .. import scraper_tasks
 from ..catalogos.localidades import LOCALIDADES
 from ..utils import manejar_fase_con_sesion
 
@@ -13,7 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 @manejar_fase_con_sesion("SINCRONIZACION MASIVA PUBLICA")
-def ejecutar_sincronizacion_publica(session: requests.Session, username: str) -> Dict[str, Any]:
+def ejecutar_sincronizacion_publica(
+    session: requests.Session,
+    username: str,
+) -> dict[str, Any]:
     """
     Itera sobre el catálogo de localidades para extraer todos los expedientes públicos
     disponibles y registrarlos en la base de datos.
@@ -33,7 +37,8 @@ def ejecutar_sincronizacion_publica(session: requests.Session, username: str) ->
         filtros_loc = {"organismo_origen": "2", "id_localidad": str(id_loc)}
 
         expedientes_loc = scraper_tasks.raspar_busqueda_parametrizada(
-            session, filtros_loc
+            session,
+            filtros_loc,
         )
 
         if expedientes_loc:
@@ -44,7 +49,10 @@ def ejecutar_sincronizacion_publica(session: requests.Session, username: str) ->
 
     if expedientes_totales:
         gestor_almacenamiento.guardar_expedientes_lote(username, expedientes_totales)
-        logger.info("Proceso completado. Total consolidado: %d", len(expedientes_totales))
+        logger.info(
+            "Proceso completado. Total consolidado: %d",
+            len(expedientes_totales),
+        )
         return {"status": "success", "count": len(expedientes_totales)}
 
     logger.warning("No se obtuvieron resultados públicos en el ciclo actual.")

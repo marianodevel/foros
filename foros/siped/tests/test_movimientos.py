@@ -78,10 +78,7 @@ class TestAlmacenamiento:
             _local(movimiento.fecha_presentacion).strftime(FORMATO)
             == "27/10/2026 12:32:57"
         )
-        assert (
-            _local(movimiento.fecha_firma).strftime(FORMATO)
-            == "27/10/2026 12:40:01"
-        )
+        assert _local(movimiento.fecha_firma).strftime(FORMATO) == "27/10/2026 12:40:01"
         # La publicación viene sin segundos.
         assert (
             _local(movimiento.fecha_publicacion).strftime(FORMATO)
@@ -148,7 +145,10 @@ class TestVinculoNovedad:
         )
 
         gestor_almacenamiento.guardar_movimientos_lote(
-            "abogado", "123/2024", [_movimiento()], novedad=original,
+            "abogado",
+            "123/2024",
+            [_movimiento()],
+            novedad=original,
         )
         gestor_almacenamiento.guardar_movimientos_lote(
             "abogado",
@@ -163,14 +163,17 @@ class TestVinculoNovedad:
 
     def test_sin_novedad_no_vincula_el_movimiento(self, expediente) -> None:
         gestor_almacenamiento.guardar_movimientos_lote(
-            "abogado", "123/2024", [_movimiento()],
+            "abogado",
+            "123/2024",
+            [_movimiento()],
         )
 
         movimiento = Movimiento.objects.get(expediente=expediente)
         assert movimiento.novedad_id is None
 
     def test_eliminar_la_novedad_conserva_el_movimiento(
-        self, expediente,
+        self,
+        expediente,
     ) -> None:
         novedad = NovedadSIPED.objects.create(
             usuario_asignado="abogado",
@@ -179,7 +182,10 @@ class TestVinculoNovedad:
             procesada=True,
         )
         gestor_almacenamiento.guardar_movimientos_lote(
-            "abogado", "123/2024", [_movimiento()], novedad=novedad,
+            "abogado",
+            "123/2024",
+            [_movimiento()],
+            novedad=novedad,
         )
 
         novedad.delete()
@@ -191,7 +197,9 @@ class TestVinculoNovedad:
 class TestDeduplicacion:
     def test_actualiza_por_link(self, expediente) -> None:
         gestor_almacenamiento.guardar_movimientos_lote(
-            "abogado", "123/2024", [_movimiento()],
+            "abogado",
+            "123/2024",
+            [_movimiento()],
         )
         creados, actualizados = gestor_almacenamiento.guardar_movimientos_lote(
             "abogado",
@@ -205,10 +213,14 @@ class TestDeduplicacion:
     def test_sin_link_usa_codigo_y_fecha(self, expediente) -> None:
         sin_link = _movimiento(link_escrito="")
         gestor_almacenamiento.guardar_movimientos_lote(
-            "abogado", "123/2024", [sin_link],
+            "abogado",
+            "123/2024",
+            [sin_link],
         )
         creados, actualizados = gestor_almacenamiento.guardar_movimientos_lote(
-            "abogado", "123/2024", [sin_link],
+            "abogado",
+            "123/2024",
+            [sin_link],
         )
 
         assert (creados, actualizados) == (0, 1)
@@ -245,7 +257,9 @@ class TestDeduplicacion:
         }
 
         creados, actualizados = gestor_almacenamiento.guardar_movimientos_lote(
-            "abogado", "123/2024", [fila_vacia],
+            "abogado",
+            "123/2024",
+            [fila_vacia],
         )
 
         assert (creados, actualizados) == (0, 0)
@@ -257,7 +271,9 @@ class TestFechaUltimoMovimiento:
         assert expediente.fecha_ult_mov is None
 
         gestor_almacenamiento.guardar_movimientos_lote(
-            "abogado", "123/2024", [_movimiento()],
+            "abogado",
+            "123/2024",
+            [_movimiento()],
         )
 
         expediente.refresh_from_db()
@@ -268,7 +284,9 @@ class TestFechaUltimoMovimiento:
         expediente.save(update_fields=["fecha_ult_mov"])
 
         gestor_almacenamiento.guardar_movimientos_lote(
-            "abogado", "123/2024", [_movimiento()],
+            "abogado",
+            "123/2024",
+            [_movimiento()],
         )
 
         expediente.refresh_from_db()

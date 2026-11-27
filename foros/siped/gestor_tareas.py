@@ -1,6 +1,8 @@
-"""Módulo para la gestión y persistencia de estados de las tareas asíncronas en caché."""
+"""Módulo para la gestión y persistencia de estados
+de las tareas asíncronas en caché.
+"""
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 from celery.result import AsyncResult
 from django.core.cache import cache
@@ -13,9 +15,13 @@ def _obtener_clave_cache(username: str, nombre_fase: str) -> str:
     return f"siped_tarea_{username}_{nombre_fase}"
 
 
-def obtener_estado_tarea(id_tarea: Optional[str], username: str, nombre_fase: str) -> Dict[str, Any]:
+def obtener_estado_tarea(
+    id_tarea: str | None,
+    username: str,
+    nombre_fase: str,
+) -> dict[str, Any]:
     """
-    Consulta el estado actual de una tarea en el sistema Celery, 
+    Consulta el estado actual de una tarea en el sistema Celery,
     gestionando el ciclo de vida y la limpieza de los identificadores.
     """
     if not id_tarea:
@@ -42,7 +48,7 @@ def obtener_estado_tarea(id_tarea: Optional[str], username: str, nombre_fase: st
         if SesionSIPEDExpirada.es_resultado(resultado_tarea):
             datos_estado["sesion_expirada"] = True
             datos_estado["resultado"] = SesionSIPEDExpirada.limpiar_mensaje(
-                resultado_tarea
+                resultado_tarea,
             )
 
         if estado_tarea == "SUCCESS" and (
@@ -69,11 +75,11 @@ def registrar_tarea_iniciada(username: str, nombre_fase: str, id_tarea: str) -> 
     cache.set(_obtener_clave_cache(username, nombre_fase), id_tarea, timeout=86400)
 
 
-def obtener_id_tarea(username: str, nombre_fase: str) -> Optional[str]:
-    """Devuelve el identificador de la tarea activa para el usuario y fase solicitada."""
+def obtener_id_tarea(username: str, nombre_fase: str) -> str | None:
+    """Devuelve el identificador de la tarea activa para el usuario y fase."""
     return cache.get(_obtener_clave_cache(username, nombre_fase))
 
 
 def resetear_id_tarea(username: str, nombre_fase: str) -> None:
-    """Elimina de la caché el registro de la tarea activa para una fase y usuario determinados."""
+    """Elimina de la caché el registro de la tarea activa."""
     cache.delete(_obtener_clave_cache(username, nombre_fase))

@@ -1,0 +1,345 @@
+/* Dashboard general de Foros */
+
+:root {
+  --f-accent: #1a3a5c;
+  --f-gold: #c8a84b;
+  --f-surface: #f7f6f3;
+  --f-border: #e4e1d8;
+  --f-text: #1c1c1c;
+  --f-muted: #6c6962;
+  --f-danger: #9b2226;
+  --radius: 10px;
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.06), 0 2px 12px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.09);
+}
+
+.dashboard-wrapper {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.dashboard-siped-link {
+  font-size: 0.8rem;
+  border: 1px solid var(--f-border);
+  color: var(--f-accent);
+  border-radius: 7px;
+  padding: 5px 14px;
+  text-decoration: none;
+}
+
+.dashboard-siped-link:hover,
+.dashboard-siped-link:focus-visible {
+  background-color: var(--f-surface);
+  color: var(--f-accent);
+}
+
+/* ── Encabezado de página ── */
+.page-header {
+  border-bottom: 1.5px solid var(--f-border);
+  padding-bottom: 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.page-header h1 {
+  font-size: 1.85rem;
+  font-weight: 600;
+  color: var(--f-accent);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.page-header .breadcrumb {
+  font-size: 0.8rem;
+  color: var(--f-muted);
+  background: none;
+  margin: 0;
+  padding: 0;
+}
+
+.page-header .breadcrumb-item + .breadcrumb-item::before {
+  content: "/" / "";
+  color: var(--f-muted);
+}
+
+.page-header .breadcrumb a {
+  color: var(--f-muted);
+  text-decoration: none;
+}
+
+.page-header .breadcrumb a:hover,
+.page-header .breadcrumb a:focus-visible {
+  color: var(--f-accent);
+  text-decoration: underline;
+}
+
+.page-header .breadcrumb a[aria-current="page"] {
+  color: var(--f-accent);
+  font-weight: 600;
+}
+
+/* ── Widget ── */
+.widget {
+  background: #ffffff;
+  border: 1px solid var(--f-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: box-shadow 0.2s;
+}
+
+.widget:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.widget-header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1rem 1.25rem 0.75rem;
+  border-bottom: 1px solid var(--f-border);
+}
+
+.widget-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.widget-header h2 {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--f-accent);
+  margin: 0;
+  letter-spacing: 0.01em;
+}
+
+.widget-body {
+  padding: 1.25rem;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.widget-body-compact {
+  padding: 0.75rem 1.25rem;
+}
+
+.widget-footer {
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--f-border);
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ── Colores de iconos por widget ── */
+.icon-cal {
+  background: #eef3f8;
+  color: var(--f-accent);
+}
+
+.icon-rem {
+  background: #fdf6e3;
+  color: #a07820;
+}
+
+.icon-exp {
+  background: #eef8f3;
+  color: #1a5c3a;
+}
+
+/* ── Placeholder ── */
+.ph-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  gap: 0.4rem;
+}
+
+.ph-state-compact {
+  padding-top: 0.75rem;
+}
+
+.ph-icon {
+  font-size: 1.8rem;
+  color: var(--f-border);
+  margin-bottom: 0.2rem;
+}
+
+.ph-badge {
+  font-size: 0.68rem;
+  font-weight: 500;
+  padding: 2px 10px;
+  border-radius: 20px;
+  background: #f0ede6;
+  color: var(--f-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 0.35rem;
+}
+
+.ph-state p {
+  font-size: 0.8rem;
+  color: var(--f-muted);
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* ── Calendario ── */
+.cal-month {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--f-accent);
+  margin-bottom: 0.75rem;
+  text-transform: capitalize;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.cal-dn {
+  color: var(--f-muted);
+  padding: 2px 0 6px;
+  font-weight: 500;
+}
+
+.cal-d {
+  padding: 5px 2px;
+  border-radius: 5px;
+  line-height: 1;
+}
+
+.cal-d.today {
+  background: var(--f-accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.cal-d.off {
+  color: var(--f-border);
+}
+
+/* ── Recordatorios ── */
+.rem-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.rem-item {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--f-border);
+  font-size: 0.85rem;
+  align-items: flex-start;
+}
+
+.rem-item:last-child {
+  border-bottom: none;
+}
+
+.rem-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 0.35rem;
+  flex-shrink: 0;
+}
+
+.dot-urgent {
+  background: var(--f-danger);
+}
+
+.dot-normal {
+  background: var(--f-gold);
+}
+
+.dot-low {
+  background: var(--f-border);
+}
+
+.rem-text {
+  flex: 1;
+  color: var(--f-text);
+  line-height: 1.4;
+}
+
+.rem-when {
+  font-size: 0.72rem;
+  color: var(--f-muted);
+  margin-top: 2px;
+}
+
+/* ── Lista de expedientes ── */
+.exp-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.exp-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--f-border);
+  font-size: 0.83rem;
+}
+
+.exp-item:last-child {
+  border-bottom: none;
+}
+
+.exp-nro {
+  font-weight: 500;
+  font-size: 0.75rem;
+  color: var(--f-accent);
+  white-space: nowrap;
+}
+
+.exp-car {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--f-text);
+}
+
+.exp-date {
+  font-size: 0.72rem;
+  color: var(--f-muted);
+  white-space: nowrap;
+}
+
+.f-link {
+  font-size: 0.78rem;
+  color: var(--f-accent);
+  text-decoration: none;
+}
+
+.f-link:hover,
+.f-link:focus-visible {
+  text-decoration: underline;
+}
+
+.f-muted {
+  color: var(--f-muted);
+}

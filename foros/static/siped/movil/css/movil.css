@@ -144,7 +144,7 @@ svg {
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
@@ -174,6 +174,7 @@ svg {
   max-width: 560px;
   margin: 0 auto;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .topbar {
@@ -368,12 +369,17 @@ svg {
 
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: calc(var(--nav-alto) + var(--esp-6) + env(safe-area-inset-bottom));
+  inset: auto auto calc(var(--nav-alto) + var(--esp-6) + env(safe-area-inset-bottom)) 50%;
   z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
   width: calc(100% - 32px);
   max-width: 500px;
+  margin: 0;
   padding: var(--esp-3) var(--esp-4);
+  border: 0;
   border-radius: var(--radio-sm);
   transform: translateX(-50%);
   background: var(--texto);
@@ -383,9 +389,67 @@ svg {
   animation: toast-entrada 180ms ease-out;
 }
 
+.toast[popover]:not(:is(:popover-open, .\:popover-open)) {
+  display: none;
+}
+
 .toast.error {
   background: var(--error);
   color: #fff;
+}
+
+.toast-cerrar {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  margin: -6px -8px -6px 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Diálogo nativo de confirmación */
+
+dialog.dialogo {
+  width: calc(100% - 32px);
+  max-width: 420px;
+  padding: var(--esp-6) var(--esp-4) var(--esp-4);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
+  box-shadow: var(--sombra-alta);
+}
+
+dialog.dialogo:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.dialogo::backdrop {
+  background: rgba(11, 18, 32, .55);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.dialogo h2 {
+  margin: 0 0 var(--esp-2);
+  font-size: var(--texto-lg);
+}
+
+dialog.dialogo p {
+  margin: 0 0 var(--esp-4);
+  font-size: var(--texto-sm);
+}
+
+.dialogo-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--esp-2);
 }
 
 @keyframes toast-entrada {
@@ -809,6 +873,8 @@ input:focus {
   margin-bottom: var(--esp-3);
   color: inherit;
   text-decoration: none;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 10rem;
 }
 
 .expediente:active {
@@ -1034,31 +1100,51 @@ input:focus {
   font-weight: 650;
 }
 
-.progreso-barra {
-  position: relative;
+.progreso-nativo {
+  appearance: none;
   flex: 1;
+  width: 100%;
   height: 6px;
+  border: 0 solid;
   border-radius: var(--radio-pill);
   background: var(--superficie-2);
-  overflow: hidden;
+  overflow: clip;
+  container-type: inline-size;
+  --progreso-duracion: 1.5s;
 }
 
-.progreso-barra::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 40%;
-  border-radius: var(--radio-pill);
+.progreso-nativo::-webkit-progress-bar {
+  background: transparent;
+}
+
+.progreso-nativo::-webkit-progress-value {
   background: var(--enlace);
-  animation: progreso 1.4s ease-in-out infinite;
+  border-radius: var(--radio-pill);
 }
 
-@keyframes progreso {
+.progreso-nativo::-moz-progress-bar {
+  background: var(--enlace);
+  border-radius: var(--radio-pill);
+}
+
+.progreso-nativo:indeterminate::-webkit-progress-value {
+  animation: progreso-nativo var(--progreso-duracion) infinite linear;
+}
+
+.progreso-nativo:indeterminate::-moz-progress-bar {
+  animation: progreso-nativo var(--progreso-duracion) infinite linear;
+}
+
+@keyframes progreso-nativo {
+  from, to {
+    inline-size: 35%;
+    margin-right: auto;
+  }
   from {
-    transform: translateX(-100%);
+    translate: -100%;
   }
   to {
-    transform: translateX(250%);
+    translate: 100cqi;
   }
 }
 
@@ -1144,6 +1230,21 @@ input:focus {
   opacity: .55;
 }
 
+/* Switch nativo en navegadores compatibles (Safari 17.4+) */
+.con-switch-nativo .interruptor input[type="checkbox"][switch] {
+  position: static;
+  width: auto;
+  height: auto;
+  opacity: 1;
+  margin: 0;
+  accent-color: var(--primario);
+  cursor: pointer;
+}
+
+.con-switch-nativo .interruptor .interruptor-pista {
+  display: none;
+}
+
 .interruptor-texto {
   font-size: var(--texto-sm);
   font-weight: 650;
@@ -1165,7 +1266,7 @@ input:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not(.progreso-nativo),
   *::before,
   *::after {
     animation-duration: .01ms !important;
@@ -1174,9 +1275,7 @@ input:focus {
     scroll-behavior: auto !important;
   }
 
-  .progreso-barra::after {
-    width: 100%;
-    transform: none;
-    opacity: .6;
+  .progreso-nativo {
+    --progreso-duracion: 10s;
   }
 }

@@ -82,7 +82,9 @@ class NovedadSIPED(models.Model):
 
     usuario_asignado = models.CharField(max_length=50, db_index=True)
     expediente = models.ForeignKey(
-        Expediente, on_delete=models.CASCADE, related_name="novedades"
+        Expediente,
+        on_delete=models.CASCADE,
+        related_name="novedades",
     )
     tipo = models.CharField(max_length=25, choices=Tipo.choices)
     cantidad_movimientos = models.PositiveIntegerField(default=0)
@@ -122,8 +124,7 @@ class Movimiento(models.Model):
         blank=True,
         default="",
         help_text=(
-            "Código de la presentación electrónica "
-            "(por ejemplo, PE1234567-2026)."
+            "Código de la presentación electrónica (por ejemplo, PE1234567-2026)."
         ),
     )
     tasa = models.CharField(
@@ -164,22 +165,30 @@ class Movimiento(models.Model):
 
 class DocumentoAdjunto(models.Model):
     """
-    Modelo para administrar de forma segura los archivos físicos (PDFs) 
+    Modelo para administrar de forma segura los archivos físicos (PDFs)
     extraídos o fusionados del sistema judicial.
     """
 
     movimiento = models.ForeignKey(
-        Movimiento, on_delete=models.CASCADE, related_name="documentos", null=True, blank=True
+        Movimiento,
+        on_delete=models.CASCADE,
+        related_name="documentos",
+        null=True,
+        blank=True,
     )
     expediente = models.ForeignKey(
-        Expediente, on_delete=models.CASCADE, related_name="documentos_consolidados", null=True, blank=True
+        Expediente,
+        on_delete=models.CASCADE,
+        related_name="documentos_consolidados",
+        null=True,
+        blank=True,
     )
     archivo = models.FileField(upload_to="siped/documentos/")
     nombre_original = models.CharField(max_length=255)
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     es_consolidado = models.BooleanField(
-        default=False, 
-        help_text="Indica si es un PDF fusionado que contiene múltiples movimientos."
+        default=False,
+        help_text="Indica si es un PDF fusionado que contiene múltiples movimientos.",
     )
 
     class Meta:
@@ -197,7 +206,7 @@ class ReporteBusqueda(models.Model):
 
     usuario_asignado = models.CharField(max_length=50, db_index=True)
     parametros_busqueda = models.JSONField(
-        help_text="Diccionario con los filtros exactos aplicados en la consulta."
+        help_text="Diccionario con los filtros exactos aplicados en la consulta.",
     )
     archivo_csv = models.FileField(upload_to="siped/busquedas/")
     fecha_generacion = models.DateTimeField(auto_now_add=True)
@@ -213,6 +222,7 @@ class ReporteBusqueda(models.Model):
 
 class SuscripcionPush(models.Model):
     """Suscripción a notificaciones push para la PWA SIPED."""
+
     usuario = models.CharField(max_length=50, db_index=True)
     endpoint = models.CharField(max_length=500, unique=True)
     p256dh = models.CharField(max_length=500)

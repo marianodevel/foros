@@ -75,6 +75,7 @@ dev = [
 extend-exclude = [
   "*/migrations/*.py",
   "staticfiles/*",
+  "foros/siped/catalogos/*",
 ]
 
 lint.select = [

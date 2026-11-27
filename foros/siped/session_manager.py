@@ -1,11 +1,11 @@
 """Módulo para la gestión de sesiones y autenticación en el sistema SIPED."""
 
 import logging
-from typing import Dict, Optional
 
 import requests
 from bs4 import BeautifulSoup
-from requests.utils import cookiejar_from_dict, dict_from_cookiejar
+from requests.utils import cookiejar_from_dict
+from requests.utils import dict_from_cookiejar
 
 from . import constants
 from . import parsers
@@ -24,11 +24,7 @@ def _es_respuesta_html(respuesta: requests.Response) -> bool:
     tipo = str(respuesta.headers.get("Content-Type", "")).lower()
     if not tipo:
         return True
-    return (
-        "html" in tipo
-        or "text/plain" in tipo
-        or "application/octet-stream" in tipo
-    )
+    return "html" in tipo or "text/plain" in tipo or "application/octet-stream" in tipo
 
 
 def es_pagina_login(respuesta: requests.Response) -> bool:
@@ -74,7 +70,8 @@ def es_pagina_login(respuesta: requests.Response) -> bool:
         return True
 
     meta = soup.find(
-        "meta", attrs={"http-equiv": lambda valor: valor and valor.lower() == "refresh"}
+        "meta",
+        attrs={"http-equiv": lambda valor: valor and valor.lower() == "refresh"},
     )
     if meta and _PAGINA_LOGIN in str(meta.get("content", "")).lower():
         return True
@@ -89,7 +86,7 @@ def verificar_respuesta_autenticada(respuesta: requests.Response) -> None:
         raise SesionSIPEDExpirada()
 
 
-def verificar_sesion(session: requests.Session, url: Optional[str] = None) -> bool:
+def verificar_sesion(session: requests.Session, url: str | None = None) -> bool:
     """
     Comprueba contra la intranet que la cookie almacenada siga siendo válida.
 
@@ -119,7 +116,7 @@ def verificar_sesion(session: requests.Session, url: Optional[str] = None) -> bo
     return not es_pagina_login(respuesta)
 
 
-def autenticar_en_siped(usuario: str, clave: str) -> Optional[Dict[str, str]]:
+def autenticar_en_siped(usuario: str, clave: str) -> dict[str, str] | None:
     """Intenta autenticar un usuario y clave contra SIPED."""
     if not usuario or not clave:
         logger.error("Credenciales incompletas.")
@@ -135,7 +132,8 @@ def autenticar_en_siped(usuario: str, clave: str) -> Optional[Dict[str, str]]:
         r_login.raise_for_status()
 
         url_inicio = parsers.obtener_url_meta_refresh(
-            r_login.text, f"{constants.BASE_URL}/servicios"
+            r_login.text,
+            f"{constants.BASE_URL}/servicios",
         )
 
         if not url_inicio:
@@ -155,7 +153,8 @@ def autenticar_en_siped(usuario: str, clave: str) -> Optional[Dict[str, str]]:
         r_token_page.raise_for_status()
 
         url_dashboard = parsers.obtener_url_meta_refresh(
-            r_token_page.text, f"{constants.BASE_URL}/siped"
+            r_token_page.text,
+            f"{constants.BASE_URL}/siped",
         )
 
         if not url_dashboard or "frame_principal.php" not in url_dashboard:
@@ -170,11 +169,12 @@ def autenticar_en_siped(usuario: str, clave: str) -> Optional[Dict[str, str]]:
     except requests.exceptions.RequestException as e:
         logger.error(f"Error de conexión durante la autenticación: {e}")
         return None
-    except Exception as e:
+    except Exception:
         logger.error("Error interno durante la autenticación", exc_info=True)
         return None
 
-def crear_sesion_con_cookies(cookies_dict: Optional[Dict[str, str]]) -> requests.Session:
+
+def crear_sesion_con_cookies(cookies_dict: dict[str, str] | None) -> requests.Session:
     """Instancia una nueva sesión HTTP configurada con las cookies proporcionadas."""
     session = requests.Session()
     session.headers.update(constants.BROWSER_HEADERS)

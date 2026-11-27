@@ -1,11 +1,14 @@
 {% extends "siped/base.html" %}
 
-{% block title %}Sincronización - SIPED{% endblock %}
+{% block title %}Sincronización - SIPED{% endblock title %}
+
 {% block header %}
   {% include 'siped/components/_navbar.html' %}
-{% endblock %}
+{% endblock header %}
+
 {% block siped_content %}
   {% include 'siped/components/_tabs.html' %}
+  <h1 class="h4 mb-3">Sincronización y búsquedas</h1>
   <div class="row">
     <div class="col-xl-6">
       {% include 'siped/components/_tarjeta_busqueda_avanzada.html' %}
@@ -17,4 +20,4 @@
       {% include 'siped/components/_tarjeta_descarga_pdf.html' %}
     </div>
   </div>
-{% endblock %}
+{% endblock siped_content %}

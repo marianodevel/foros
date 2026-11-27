@@ -1,24 +1,25 @@
 {% extends "siped/base.html" %}
 
-{% block title %}Novedades - SIPED{% endblock %}
+{% block title %}Novedades - SIPED{% endblock title %}
 
 {% block header %}
-    {% include 'siped/components/_navbar.html' %}
-{% endblock %}
+  {% include 'siped/components/_navbar.html' %}
+{% endblock header %}
 
 {% block siped_content %}
-{% include 'siped/components/_tabs.html' %}
-{% include 'siped/components/_auto_refresh_novedades.html' %}
+  {% include 'siped/components/_tabs.html' %}
+  {% include 'siped/components/_auto_refresh_novedades.html' %}
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h4 mb-0">Novedades</h1>
     <p class="text-muted small mb-0">
-        {% if ultimo_polling %}
-            Último control: {{ ultimo_polling|date:"d/m/Y H:i" }}.
-        {% else %}
-            Todavía no se ejecutó el polling automático.
-        {% endif %}
+      {% if ultimo_polling %}
+        Último control: {{ ultimo_polling|date:"d/m/Y H:i" }}.
+      {% else %}
+        Todavía no se ejecutó el polling automático.
+      {% endif %}
     </p>
-</div>
+  </div>
 
-{% include 'siped/components/_tarjeta_novedades.html' %}
-{% endblock %}
+  {% include 'siped/components/_tarjeta_novedades.html' %}
+{% endblock siped_content %}

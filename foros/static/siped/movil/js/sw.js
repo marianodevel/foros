@@ -5,7 +5,7 @@
  * dispositivo.
  */
 
-const CACHE = "siped-pwa-v3";
+const CACHE = "siped-pwa-v4";
 const ESTATICOS = [
   "/static/siped/movil/css/movil.css",
   "/static/siped/movil/js/app.js",

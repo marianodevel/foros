@@ -99,7 +99,8 @@ class TestColumnasReales:
         ]
 
         movimientos = parsers.parsear_movimientos_de_ajax_html(
-            _tabla(encabezados, [fila]), "456/2026",
+            _tabla(encabezados, [fila]),
+            "456/2026",
         )
 
         assert len(movimientos) == 1
@@ -148,7 +149,8 @@ class TestColumnasReales:
         ]
 
         movimientos = parsers.parsear_movimientos_de_ajax_html(
-            _tabla(encabezados, [fila]), "123/2025",
+            _tabla(encabezados, [fila]),
+            "123/2025",
         )
 
         assert len(movimientos) == 1

@@ -56,7 +56,12 @@ def movimiento(novedad):
         codigo_escrito="PE1234567-2024",
         descripcion="TEXTO NUEVO DEL MOVIMIENTO",
         fecha_presentacion=datetime(
-            2024, 2, 2, 10, 0, tzinfo=timezone.get_current_timezone(),
+            2024,
+            2,
+            2,
+            10,
+            0,
+            tzinfo=timezone.get_current_timezone(),
         ),
         tipo="ESCRITO",
         estado="PUBLICADO",
@@ -94,13 +99,16 @@ class TestNavegacion:
 
 class TestDetalleNovedad:
     def test_indice_expande_el_movimiento_en_linea(
-        self, cliente, novedad, movimiento,
+        self,
+        cliente,
+        novedad,
+        movimiento,
     ) -> None:
         with patch("foros.siped.views._sesion_remota_valida", return_value=True):
             respuesta = cliente.get(reverse("siped:indice"))
 
         contenido = respuesta.content.decode()
-        assert f'data-bs-target="#detalle-novedad-{novedad.pk}"' in contenido
+        assert f'<details id="detalle-novedad-{novedad.pk}"' in contenido
         assert movimiento.descripcion in contenido
         assert 'class="ms-2 fw-semibold text-decoration-none"' not in contenido
 
@@ -162,7 +170,9 @@ class TestOrdenExpedientes:
         assert numeros == ["nuevo", "viejo", "sin-fecha"]
 
     def test_dashboard_abre_el_expediente_indicado(
-        self, cliente, expediente,
+        self,
+        cliente,
+        expediente,
     ) -> None:
         respuesta = cliente.get(
             reverse("siped:dashboard"),
@@ -170,3 +180,87 @@ class TestOrdenExpedientes:
         )
 
         assert respuesta.context["expediente_abierto"] == expediente.pk
+
+
+class TestEstandaresWebModernos:
+    def test_base_y_siped_protegen_subrecursos_cdn_sin_duplicados(
+        self,
+        cliente,
+    ) -> None:
+        respuesta = cliente.get(reverse("siped:indice"))
+        contenido = respuesta.content.decode()
+
+        assert respuesta.status_code == HTTPStatus.OK
+        assert (
+            'meta name="referrer" content="strict-origin-when-cross-origin"'
+            in contenido
+        )
+        assert "bootstrap@5.3.2/dist/css/bootstrap.min.css" in contenido
+        assert contenido.count("bootstrap.min.css") == 1
+        assert "siped/css/styles.css" not in contenido
+        assert (
+            'integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/'
+            'Dwwykc2MPK8M2HN"' in contenido
+        )
+        assert (
+            'integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4'
+            'ccI5AkVDxqC+"' in contenido
+        )
+        assert (
+            'integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKR'
+            'y5xLSi8nO7UC"' in contenido
+        )
+        assert 'referrerpolicy="no-referrer"' in contenido
+        assert 'crossorigin="anonymous"' in contenido
+
+    def test_landmarks_navegacion_y_dialogo_en_escritorio(
+        self,
+        cliente,
+        novedad,
+    ) -> None:
+        respuesta = cliente.get(reverse("siped:indice"))
+        contenido = respuesta.content.decode()
+
+        assert '<main class="container" id="contenido-principal">' in contenido
+        assert 'href="#contenido-principal"' in contenido
+        assert 'aria-label="Secciones de SIPED"' in contenido
+        assert 'aria-current="page"' in contenido
+        assert '<dialog id="siped-confirm-dialog"' in contenido
+        assert "onsubmit=" not in contenido
+        assert "onclick=" not in contenido
+
+    def test_sincronizar_usa_search_y_etiquetas_asociadas(self, cliente) -> None:
+        respuesta = cliente.get(reverse("siped:sincronizar"))
+        contenido = respuesta.content.decode()
+
+        assert respuesta.status_code == HTTPStatus.OK
+        assert "<search>" in contenido
+        assert 'for="id_nro_expediente"' in contenido
+        assert 'for="id_localidad"' in contenido
+        assert 'for="select_csv_individual"' in contenido
+        assert "onclick=" not in contenido
+
+    def test_login_escritorio_incluye_autofill_y_errores_accesibles(
+        self,
+        client,
+    ) -> None:
+        respuesta_get = client.get(reverse("siped:login"))
+        contenido_get = respuesta_get.content.decode()
+
+        assert respuesta_get.status_code == HTTPStatus.OK
+        assert 'autocomplete="username"' in contenido_get
+        assert 'autocomplete="current-password"' in contenido_get
+        assert 'id="revelar-password-desktop"' in contenido_get
+
+        respuesta_post = client.post(reverse("siped:login"), {})
+        contenido_post = respuesta_post.content.decode()
+        assert 'aria-invalid="true"' in contenido_post
+        assert 'aria-describedby="error-username"' in contenido_post
+
+    def test_home_no_carga_htmx(self, client) -> None:
+        respuesta = client.get(reverse("home"))
+        contenido = respuesta.content.decode()
+
+        assert respuesta.status_code == HTTPStatus.OK
+        assert "htmx.org" not in contenido
+        assert '<h2 class="card-title h5">' in contenido

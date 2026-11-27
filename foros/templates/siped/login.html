@@ -1,50 +1,66 @@
 {% extends "base.html" %}
 
-{% block title %}Acceso SIPED{% endblock %}
+{% load static %}
 
-{% block bodyclass %}bg-body-tertiary{% endblock %}
+{% block title %}Acceso SIPED{% endblock title %}
+
+{% block bodyclass %}bg-body-tertiary{% endblock bodyclass %}
 
 {% block content %}
-<div class="row justify-content-center mt-5">
+  <div class="row justify-content-center mt-5">
     <div class="col-md-6 col-lg-5">
-        <div class="card shadow-sm border-secondary">
-            <div class="card-body p-4">
-                <h2 class="card-title text-center mb-4">Acceso SIPED</h2>
-                <p class="text-center text-muted mb-4">
-                    Introducí tus credenciales de la Intranet judicial para utilizar el sistema automatizado.
-                </p>
+      <div class="card shadow-sm border-secondary">
+        <div class="card-body p-4">
+          <h1 class="h3 card-title text-center mb-4">Acceso SIPED</h1>
+          <p class="text-center text-muted mb-4">
+            Introducí tus credenciales de la Intranet judicial para utilizar el sistema automatizado.
+          </p>
 
-                <form method="POST" action="{% url 'siped:login' %}">
-                    {% csrf_token %}
+          <form method="post" action="{% url 'siped:login' %}">
+            {% csrf_token %}
 
-                    <div class="mb-3">
-                        {{ form.username.label_tag }}
-                        {{ form.username }}
-                        {% if form.username.errors %}
-                            <div class="text-danger small mt-1">{{ form.username.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-4">
-                        {{ form.password.label_tag }}
-                        {{ form.password }}
-                        {% if form.password.errors %}
-                            <div class="text-danger small mt-1">{{ form.password.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    {% if form.non_field_errors %}
-                        <div class="alert alert-danger p-2 small">
-                            {{ form.non_field_errors.0 }}
-                        </div>
-                    {% endif %}
-
-                    <div class="d-grid">
-                        <button type="submit" class="btn btn-primary">Iniciar Sesión</button>
-                    </div>
-                </form>
+            <div class="mb-3">
+              {{ form.username.label_tag }}
+              {{ form.username }}
+              {% if form.username.errors %}
+                <div class="text-danger small mt-1" id="error-username">{{ form.username.errors.0 }}</div>
+              {% endif %}
             </div>
+
+            <div class="mb-4">
+              {{ form.password.label_tag }}
+              <div class="input-group">
+                {{ form.password }}
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        id="revelar-password-desktop"
+                        data-target-input="{{ form.password.id_for_label }}"
+                        aria-label="Mostrar contraseña"
+                        aria-pressed="false">
+                  <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+              </div>
+              {% if form.password.errors %}
+                <div class="text-danger small mt-1" id="error-password">{{ form.password.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger p-2 small" role="alert">
+                {{ form.non_field_errors.0 }}
+              </div>
+            {% endif %}
+
+            <div class="d-grid">
+              <button type="submit" class="btn btn-primary">Iniciar Sesión</button>
+            </div>
+          </form>
         </div>
+      </div>
     </div>
-</div>
-{% endblock %}
+  </div>
+{% endblock content %}
+
+{% block inline_javascript %}
+  <script defer src="{% static 'siped/js/siped.js' %}"></script>
+{% endblock inline_javascript %}

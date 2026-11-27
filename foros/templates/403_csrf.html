@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 
-{% block title %}Forbidden (403){% endblock title %}
+{% block title %}Acceso denegado (403){% endblock title %}
 {% block content %}
-  <h1>Forbidden (403)</h1>
+  <h1>Acceso denegado (403)</h1>
   <p>
     {% if exception %}
       {{ exception }}
     {% else %}
-      You're not allowed to access this page.
+      La verificación de seguridad falló. Recargá la página e intentá nuevamente.
     {% endif %}
   </p>
 {% endblock content %}

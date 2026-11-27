@@ -2,22 +2,28 @@
 
 import csv
 import functools
+import logging
 import os
 import re
 import time
-import logging
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 from . import constants
 from . import session_manager
-from .exceptions import PaginaInesperada, SesionSIPEDExpirada, SolicitudIncompleta
+from .exceptions import PaginaInesperada
+from .exceptions import SesionSIPEDExpirada
+from .exceptions import SolicitudIncompleta
 
 logger = logging.getLogger(__name__)
 
 try:
-    from pypdf import PdfReader, PdfWriter
+    from pypdf import PdfReader
+    from pypdf import PdfWriter
 except ImportError:
-    logger.critical("ERROR CRÍTICO: 'pypdf' no está instalado. Asegúrese de agregarlo a uv.")
+    logger.critical(
+        "ERROR CRÍTICO: 'pypdf' no está instalado. Asegúrese de agregarlo a uv.",
+    )
     raise
 
 # Importamos los catálogos de manera relativa
@@ -42,12 +48,14 @@ try:
 except Exception:
     TIPOS_JUICIO = {}
 
+
 def limpiar_nombre_archivo(name: Any) -> str:
     if not name:
         name = "SIN_NOMBRE"
     name = str(name).replace("/", "-")
     name = re.sub(r'[\\*?:"<>|]', "", name)
     return name[:150].strip()
+
 
 def obtener_ruta_usuario(username: str) -> str:
     if not username:
@@ -57,7 +65,12 @@ def obtener_ruta_usuario(username: str) -> str:
     os.makedirs(ruta_usuario, exist_ok=True)
     return ruta_usuario
 
-def guardar_a_csv(data: List[Dict[str, Any]], filename: str, subdirectory: str = ".") -> None:
+
+def guardar_a_csv(
+    data: list[dict[str, Any]],
+    filename: str,
+    subdirectory: str = ".",
+) -> None:
     if not data:
         logger.warning(f"No hay datos para guardar en {filename}.")
         return
@@ -74,9 +87,10 @@ def guardar_a_csv(data: List[Dict[str, Any]], filename: str, subdirectory: str =
     except Exception as e:
         logger.error(f"Error al guardar CSV: {e}")
 
-def leer_csv_a_diccionario(filepath: str) -> Optional[List[Dict[str, str]]]:
+
+def leer_csv_a_diccionario(filepath: str) -> list[dict[str, str]] | None:
     try:
-        with open(filepath, "r", encoding="utf-8") as f:
+        with open(filepath, encoding="utf-8") as f:
             reader = csv.DictReader(f)
             return list(reader)
     except FileNotFoundError:
@@ -85,6 +99,7 @@ def leer_csv_a_diccionario(filepath: str) -> Optional[List[Dict[str, str]]]:
     except Exception as e:
         logger.error(f"Error al leer el CSV: {e}")
         return None
+
 
 def fusionar_pdfs(source_directory: str, output_pdf_path: str) -> None:
     logger.info(f"Fusionando PDFs en: {output_pdf_path}...")
@@ -113,11 +128,15 @@ def fusionar_pdfs(source_directory: str, output_pdf_path: str) -> None:
         if archivos_agregados:
             with open(output_pdf_path, "wb") as f:
                 merger.write(f)
-            logger.info(f"PDF fusionado exitosamente. Documentos incluidos: {len(archivos_agregados)}")
+            logger.info(
+                "PDF fusionado exitosamente. Documentos incluidos: %d",
+                len(archivos_agregados),
+            )
         else:
             logger.warning("No se pudo fusionar ningun archivo PDF valido.")
     except Exception as e:
         logger.error(f"ERROR al fusionar PDFs: {e}", exc_info=True)
+
 
 def manejar_fase_con_sesion(nombre_fase: str) -> Callable:
     def decorador(funcion_nucleo: Callable) -> Callable:
@@ -135,7 +154,7 @@ def manejar_fase_con_sesion(nombre_fase: str) -> Callable:
                 mensaje = funcion_nucleo(session, *args, **kwargs)
                 logger.info(mensaje)
                 return mensaje
-            except (SesionSIPEDExpirada, PaginaInesperada, SolicitudIncompleta):
+            except SesionSIPEDExpirada, PaginaInesperada, SolicitudIncompleta:
                 # Estas excepciones deben llegar intactas al estado de Celery
                 # para que la UI pueda distinguir "sesión vencida" de un error
                 # genérico o de un resultado vacío.
@@ -145,19 +164,42 @@ def manejar_fase_con_sesion(nombre_fase: str) -> Callable:
                 mensaje = f"Error fatal en {nombre_fase}: {e}"
                 logger.error(mensaje, exc_info=True)
                 raise Exception(mensaje) from e
+
         return wrapper
+
     return decorador
 
-def generar_nombre_busqueda_avanzada(filtros: Dict[str, Any]) -> str:
-    # (El cuerpo de esta función se mantiene idéntico al original, ya que 
+
+def generar_nombre_busqueda_avanzada(filtros: dict[str, Any]) -> str:
+    # (El cuerpo de esta función se mantiene idéntico al original, ya que
     # la lógica de diccionarios no depende de Flask/Django)
     partes = []
     procesados = {
-        "nro_expediente", "anio", "cmb_documental", "texto", "abogado", "txt_abogado",
-        "id_abogado", "dnij", "apellidoj", "nombresj", "id_localidad", "id_dependencia",
-        "juicio", "fecha_alta_dia_desde", "fecha_alta_mes_desde", "fecha_alta_anio_desde",
-        "fecha_alta_dia_hasta", "fecha_alta_mes_hasta", "fecha_alta_anio_hasta",
-        "filtro_archivados", "organismo_origen", "date", "ordenar_por", "orden", "inicio",
+        "nro_expediente",
+        "anio",
+        "cmb_documental",
+        "texto",
+        "abogado",
+        "txt_abogado",
+        "id_abogado",
+        "dnij",
+        "apellidoj",
+        "nombresj",
+        "id_localidad",
+        "id_dependencia",
+        "juicio",
+        "fecha_alta_dia_desde",
+        "fecha_alta_mes_desde",
+        "fecha_alta_anio_desde",
+        "fecha_alta_dia_hasta",
+        "fecha_alta_mes_hasta",
+        "fecha_alta_anio_hasta",
+        "filtro_archivados",
+        "organismo_origen",
+        "date",
+        "ordenar_por",
+        "orden",
+        "inicio",
     }
 
     nro = str(filtros.get("nro_expediente", "")).strip()
@@ -165,8 +207,10 @@ def generar_nombre_busqueda_avanzada(filtros: Dict[str, Any]) -> str:
     inc = str(filtros.get("cmb_documental", "")).strip()
     if nro or anio or inc:
         exp_text = f"Exp_{nro}" if nro else "Exp"
-        if anio: exp_text += f"-{anio}"
-        if inc: exp_text += f"-{inc}"
+        if anio:
+            exp_text += f"-{anio}"
+        if inc:
+            exp_text += f"-{inc}"
         partes.append(exp_text)
 
     texto = str(filtros.get("texto", "")).strip()
@@ -188,9 +232,12 @@ def generar_nombre_busqueda_avanzada(filtros: Dict[str, Any]) -> str:
     nombre_j = str(filtros.get("nombresj", "")).strip()
     if dni or apellido_j or nombre_j:
         just = "Justiciable"
-        if apellido_j: just += f"_{apellido_j.replace(' ', '')}"
-        elif nombre_j: just += f"_{nombre_j.replace(' ', '')}"
-        if dni: just += f"_DNI{dni}"
+        if apellido_j:
+            just += f"_{apellido_j.replace(' ', '')}"
+        elif nombre_j:
+            just += f"_{nombre_j.replace(' ', '')}"
+        if dni:
+            just += f"_DNI{dni}"
         partes.append(just)
 
     loc_id = str(filtros.get("id_localidad", "")).strip()

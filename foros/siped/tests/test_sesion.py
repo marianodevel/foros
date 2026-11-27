@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
+from unittest.mock import patch
 
 import pytest
 import requests
 from django.urls import reverse
 
-from foros.siped import gestor_tareas, scraper_tasks, session_manager
-from foros.siped.exceptions import PaginaInesperada, SesionSIPEDExpirada
+from foros.siped import gestor_tareas
+from foros.siped import scraper_tasks
+from foros.siped import session_manager
+from foros.siped.exceptions import PaginaInesperada
+from foros.siped.exceptions import SesionSIPEDExpirada
 from foros.siped.fases.sincronizacion_movimientos import (
     ejecutar_sincronizacion_movimientos,
 )
 from foros.siped.models import Expediente
-from foros.siped.parsers import parsear_lista_expedientes, parsear_lista_publica
+from foros.siped.parsers import parsear_lista_expedientes
+from foros.siped.parsers import parsear_lista_publica
 from foros.siped.utils import manejar_fase_con_sesion
 
 LOGIN_HTML = """
@@ -67,7 +72,10 @@ def _respuesta(
     return respuesta
 
 
-def _sesion_falsa(respuesta: Mock | None = None, error: Exception | None = None) -> Mock:
+def _sesion_falsa(
+    respuesta: Mock | None = None,
+    error: Exception | None = None,
+) -> Mock:
     session = Mock(spec=requests.Session)
     if error is not None:
         session.get.side_effect = error
@@ -123,7 +131,7 @@ class TestVerificarSesion:
         respuesta = _respuesta("")
         respuesta.status_code = 403
         respuesta.raise_for_status.side_effect = requests.HTTPError(
-            response=respuesta
+            response=respuesta,
         )
         session = _sesion_falsa(respuesta)
         assert session_manager.verificar_sesion(session) is False
@@ -143,7 +151,10 @@ class TestParsersEstrictos:
         assert parsear_lista_publica(LISTA_VACIA_HTML) == []
 
     def test_pagina_sin_resultados_no_lanza(self) -> None:
-        html = "<html><body><p>No se encontraron resultados para la búsqueda.</p></body></html>"
+        html = (
+            "<html><body><p>No se encontraron resultados "
+            "para la búsqueda.</p></body></html>"
+        )
         assert parsear_lista_expedientes(html) == []
         assert parsear_lista_publica(html) == []
 
@@ -159,7 +170,10 @@ class TestScrapersConSesionVencida:
         with pytest.raises(PaginaInesperada):
             scraper_tasks.raspar_movimientos_de_expediente(
                 session,
-                {"expediente": "123/2024", "link_detalle": "https://intranet/detalle.php"},
+                {
+                    "expediente": "123/2024",
+                    "link_detalle": "https://intranet/detalle.php",
+                },
             )
 
     def test_busqueda_avanzada_lanza_sesion_expirada(self) -> None:
@@ -213,7 +227,7 @@ class TestDescargaPdf:
 
     def test_acepta_un_pdf_real(self) -> None:
         session = _sesion_falsa(
-            _respuesta("%PDF-1.4 contenido", content_type="application/pdf")
+            _respuesta("%PDF-1.4 contenido", content_type="application/pdf"),
         )
         assert (
             scraper_tasks.descargar_pdf_en_memoria(session, "https://intranet/pdf.php")
@@ -338,13 +352,15 @@ def cliente_con_sesion_siped(client, db):
 class TestVistas:
     @pytest.mark.django_db
     def test_indice_no_realiza_validacion_remota_en_cada_carga(
-        self, cliente_con_sesion_siped
+        self,
+        cliente_con_sesion_siped,
     ) -> None:
         # La validación remota ya no se realiza en cada carga de página.
         # La vigencia de la sesión se monitorea mediante Celery Beat cada 30 min.
-        # Antes la prueba verificaba que _sesion_remota_valida(False) provocaba redirect;
-        # ahora el índice renderiza normalmente (200) y la detección de sesión expirada
-        # la realiza la tarea de polling automático, no cada vista.
+        # Antes la prueba verificaba que _sesion_remota_valida(False)
+        # provocaba redirect; ahora el índice renderiza normalmente (200)
+        # y la detección de sesión expirada la realiza la tarea de polling,
+        # no cada vista.
         with patch("foros.siped.views._sesion_remota_valida", return_value=False):
             respuesta = cliente_con_sesion_siped.get(reverse("siped:indice"))
 
@@ -355,7 +371,8 @@ class TestVistas:
         assert "siped_username" in cliente_con_sesion_siped.session
 
     def test_login_con_cookie_vencida_muestra_el_formulario(
-        self, cliente_con_sesion_siped
+        self,
+        cliente_con_sesion_siped,
     ) -> None:
         with patch("foros.siped.views._sesion_remota_valida", return_value=False):
             respuesta = cliente_con_sesion_siped.get(reverse("siped:login"))
@@ -364,17 +381,20 @@ class TestVistas:
         assert "siped_cookies" not in cliente_con_sesion_siped.session
 
     def test_login_con_renovar_permite_reautenticarse(
-        self, cliente_con_sesion_siped
+        self,
+        cliente_con_sesion_siped,
     ) -> None:
         respuesta = cliente_con_sesion_siped.get(
-            reverse("siped:login"), {"renovar": "1"}
+            reverse("siped:login"),
+            {"renovar": "1"},
         )
 
         assert respuesta.status_code == 200
         assert "siped_cookies" not in cliente_con_sesion_siped.session
 
     def test_login_exitoso_guarda_cookies_y_usuario(
-        self, cliente_con_sesion_siped
+        self,
+        cliente_con_sesion_siped,
     ) -> None:
         cliente_con_sesion_siped.get(reverse("siped:login"), {"renovar": "1"})
 
@@ -390,12 +410,13 @@ class TestVistas:
         assert respuesta.status_code == 302
         assert respuesta.url == reverse("siped:indice")
         assert cliente_con_sesion_siped.session["siped_cookies"] == {
-            "PHPSESSID": "cookie-nueva"
+            "PHPSESSID": "cookie-nueva",
         }
         assert cliente_con_sesion_siped.session["siped_username"] == "abogado"
 
     def test_fragmento_estado_redirige_si_la_tarea_detecto_expiracion(
-        self, cliente_con_sesion_siped
+        self,
+        cliente_con_sesion_siped,
     ) -> None:
         estado_expirado = {
             "estado": "FAILURE",
@@ -414,7 +435,7 @@ class TestVistas:
             ),
         ):
             respuesta = cliente_con_sesion_siped.get(
-                reverse("siped:fragmento_estado", args=["fase_1"])
+                reverse("siped:fragmento_estado", args=["fase_1"]),
             )
 
         assert respuesta.status_code == 200
@@ -422,14 +443,15 @@ class TestVistas:
         assert "siped_cookies" not in cliente_con_sesion_siped.session
 
     def test_iniciar_fase_no_encola_si_la_sesion_expiro(
-        self, cliente_con_sesion_siped
+        self,
+        cliente_con_sesion_siped,
     ) -> None:
         with (
             patch("foros.siped.views._sesion_remota_valida", return_value=False),
             patch("foros.siped.views.sincronizar_expedientes_task") as tarea,
         ):
             respuesta = cliente_con_sesion_siped.post(
-                reverse("siped:iniciar_fase", args=["fase_1"])
+                reverse("siped:iniciar_fase", args=["fase_1"]),
             )
 
         assert respuesta.status_code == 200

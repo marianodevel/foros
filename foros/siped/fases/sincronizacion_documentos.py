@@ -4,13 +4,15 @@ import logging
 import time
 from io import BytesIO
 
-from pypdf import PdfReader, PdfWriter
 import requests
 from django.core.files.base import ContentFile
+from pypdf import PdfReader
+from pypdf import PdfWriter
 
 from .. import scraper_tasks
 from ..exceptions import SesionSIPEDExpirada
-from ..models import DocumentoAdjunto, Expediente
+from ..models import DocumentoAdjunto
+from ..models import Expediente
 from ..utils import manejar_fase_con_sesion
 
 logger = logging.getLogger(__name__)
@@ -35,7 +37,11 @@ def ejecutar_sincronizacion_documentos(session: requests.Session, username: str)
 
         for mov in movimientos:
             link = mov.link_escrito
-            if not link or str(link).strip() == "" or str(link).lower() in ["none", "null"]:
+            if (
+                not link
+                or str(link).strip() == ""
+                or str(link).lower() in ["none", "null"]
+            ):
                 continue
 
             datos_doc = scraper_tasks.raspar_contenido_documento(session, link)
@@ -43,24 +49,34 @@ def ejecutar_sincronizacion_documentos(session: requests.Session, username: str)
                 continue
 
             pdfs_a_procesar = []
-            
+
             url_principal = datos_doc.get("url_pdf_principal")
             if url_principal:
-                pdfs_a_procesar.append({
-                    "url": url_principal,
-                    "nombre": f"mov_{mov.id}_principal.pdf"
-                })
+                pdfs_a_procesar.append(
+                    {
+                        "url": url_principal,
+                        "nombre": f"mov_{mov.id}_principal.pdf",
+                    },
+                )
 
             for idx, adj in enumerate(datos_doc.get("adjuntos", [])):
-                nombre_limpio = adj.get("nombre", "").lower().replace(".pdf", "").replace(" ", "_")
-                pdfs_a_procesar.append({
-                    "url": adj.get("url"),
-                    "nombre": f"mov_{mov.id}_adj_{idx+1}_{nombre_limpio}.pdf"
-                })
+                nombre_limpio = (
+                    adj.get("nombre", "").lower().replace(".pdf", "").replace(" ", "_")
+                )
+                pdfs_a_procesar.append(
+                    {
+                        "url": adj.get("url"),
+                        "nombre": f"mov_{mov.id}_adj_{idx + 1}_{nombre_limpio}.pdf",
+                    },
+                )
 
             for pdf_info in pdfs_a_procesar:
-                # Restauración de la lógica original: Comprobar por archivo específico, no por movimiento.
-                if DocumentoAdjunto.objects.filter(movimiento=mov, nombre_original=pdf_info["nombre"]).exists():
+                # Restauración de la lógica original:
+                # Comprobar por archivo específico, no por movimiento.
+                if DocumentoAdjunto.objects.filter(
+                    movimiento=mov,
+                    nombre_original=pdf_info["nombre"],
+                ).exists():
                     continue
 
                 url_pdf = pdf_info.get("url")
@@ -68,15 +84,21 @@ def ejecutar_sincronizacion_documentos(session: requests.Session, username: str)
                     continue
 
                 try:
-                    contenido_pdf = scraper_tasks.descargar_pdf_en_memoria(session, url_pdf)
+                    contenido_pdf = scraper_tasks.descargar_pdf_en_memoria(
+                        session,
+                        url_pdf,
+                    )
 
                     nuevo_doc = DocumentoAdjunto(
                         movimiento=mov,
                         expediente=exp,
                         nombre_original=pdf_info["nombre"],
-                        es_consolidado=False
+                        es_consolidado=False,
                     )
-                    nuevo_doc.archivo.save(pdf_info["nombre"], ContentFile(contenido_pdf))
+                    nuevo_doc.archivo.save(
+                        pdf_info["nombre"],
+                        ContentFile(contenido_pdf),
+                    )
 
                     contador_descargas += 1
                     nuevas_descargas_exp += 1
@@ -86,9 +108,13 @@ def ejecutar_sincronizacion_documentos(session: requests.Session, username: str)
                 except Exception as e:
                     logger.error("Error descargando %s: %s", url_pdf, e)
 
-        doc_consolidado = DocumentoAdjunto.objects.filter(expediente=exp, es_consolidado=True).first()
+        doc_consolidado = DocumentoAdjunto.objects.filter(
+            expediente=exp,
+            es_consolidado=True,
+        ).first()
         docs_individuales = DocumentoAdjunto.objects.filter(
-            expediente=exp, es_consolidado=False
+            expediente=exp,
+            es_consolidado=False,
         ).order_by("movimiento__id", "id")
 
         # R5: detectar consolidación interrumpida — hay docs individuales más
@@ -96,14 +122,12 @@ def ejecutar_sincronizacion_documentos(session: requests.Session, username: str)
         consolidacion_incompleta = (
             doc_consolidado
             and docs_individuales.filter(
-                fecha_creacion__gt=doc_consolidado.fecha_creacion
+                fecha_creacion__gt=doc_consolidado.fecha_creacion,
             ).exists()
         )
 
         necesita_consolidar = (
-            nuevas_descargas_exp > 0
-            or not doc_consolidado
-            or consolidacion_incompleta
+            nuevas_descargas_exp > 0 or not doc_consolidado or consolidacion_incompleta
         )
 
         if necesita_consolidar and docs_individuales.exists():
@@ -125,16 +149,28 @@ def ejecutar_sincronizacion_documentos(session: requests.Session, username: str)
                 if doc_consolidado:
                     doc_consolidado.delete()
 
-                nombre_consolidado = f"{exp.numero_expediente.replace('/', '-')}_consolidado.pdf"
+                nombre_consolidado = (
+                    f"{exp.numero_expediente.replace('/', '-')}_consolidado.pdf"
+                )
                 nuevo_consolidado = DocumentoAdjunto(
                     expediente=exp,
                     nombre_original=nombre_consolidado,
-                    es_consolidado=True
+                    es_consolidado=True,
                 )
-                nuevo_consolidado.archivo.save(nombre_consolidado, ContentFile(output_pdf.getvalue()))
+                nuevo_consolidado.archivo.save(
+                    nombre_consolidado,
+                    ContentFile(output_pdf.getvalue()),
+                )
                 consolidados += 1
 
             except Exception as e:
-                logger.error("Error al consolidar expediente %s: %s", exp.numero_expediente, e)
+                logger.error(
+                    "Error al consolidar expediente %s: %s",
+                    exp.numero_expediente,
+                    e,
+                )
 
-    return f"Proceso finalizado. PDFs descargados: {contador_descargas}. Expedientes consolidados: {consolidados}."
+    return (
+        f"Proceso finalizado. PDFs descargados: {contador_descargas}. "
+        f"Expedientes consolidados: {consolidados}."
+    )

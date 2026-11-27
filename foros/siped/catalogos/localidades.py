@@ -25,4 +25,3 @@ LOCALIDADES = {
     "24": "CAÑADON SECO",
     "3526": "KOLUEL KAIKE",
 }
-

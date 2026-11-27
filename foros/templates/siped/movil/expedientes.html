@@ -3,7 +3,7 @@
 
 {% block movil_content %}
 {% if expedientes %}
-  <div class="buscador">
+  <search class="buscador">
     <div class="buscador-campo">
       <svg class="buscador-icono" aria-hidden="true"><use href="#icono-buscar"></use></svg>
       <label class="solo-lectores" for="buscar-expediente">
@@ -14,8 +14,10 @@
              value="{{ busqueda_inicial }}"
              placeholder="Número, carátula o dependencia"
              autocomplete="off"
+             autocorrect="off"
              autocapitalize="none"
-             spellcheck="false">
+             spellcheck="false"
+             enterkeyhint="search" />
       <button type="button"
               class="buscador-limpiar"
               id="limpiar-busqueda"
@@ -27,7 +29,7 @@
     <p class="resultado-conteo" id="conteo-expedientes" role="status" aria-live="polite">
       {{ expedientes|length }} expediente{{ expedientes|length|pluralize:"s" }}
     </p>
-  </div>
+  </search>
 
   <div id="lista-expedientes">
     {% for expediente in expedientes %}

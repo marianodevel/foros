@@ -85,6 +85,5 @@ DEPENDENCIAS_POR_LOCALIDAD = {
     "24": {
         "118": "JUZGADO DE PAZ",
     },
-    "3526": {
-    },
+    "3526": {},
 }

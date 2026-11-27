@@ -94,7 +94,11 @@ def _bloquear_sesion(sesion: SesionSIPED) -> bool:
 
 
 def _marcar_expirada(sesion: SesionSIPED, detalle: str) -> None:
-    logger.warning("Sesión SIPED expirada para %s: %s", sesion.username_intranet, detalle)
+    logger.warning(
+        "Sesión SIPED expirada para %s: %s",
+        sesion.username_intranet,
+        detalle,
+    )
     SesionSIPED.objects.filter(pk=sesion.pk).update(
         estado=SesionSIPED.Estado.EXPIRADA,
         cookies_cifradas="",
@@ -167,7 +171,8 @@ def _registrar_novedad(
 
 
 def _registrar_cambios(
-    username: str, cambios: dict[str, list],
+    username: str,
+    cambios: dict[str, list],
 ) -> int:
     creadas = 0
     with transaction.atomic():
@@ -199,7 +204,8 @@ def _procesar_novedades(session, username: str) -> tuple[int, int]:
     """
     pendientes = list(
         NovedadSIPED.objects.filter(
-            usuario_asignado=username, procesada=False,
+            usuario_asignado=username,
+            procesada=False,
         )
         .select_related("expediente")
         .order_by("detectada_en")[: constants.POLLING_MAX_EXPEDIENTES],
@@ -256,7 +262,8 @@ def _encolar_push_resumen(
     if not (expedientes or movimientos):
         return
     if not SuscripcionPush.objects.filter(
-        usuario=username, activa=True
+        usuario=username,
+        activa=True,
     ).exists():
         return
     try:
@@ -321,10 +328,7 @@ def ejecutar_polling_usuario(username_intranet: str) -> str:
     except SesionSIPED.DoesNotExist:
         return f"No hay sesión almacenada para {username_intranet}."
 
-    if (
-        sesion.estado != SesionSIPED.Estado.ACTIVA
-        or not sesion.cookies_cifradas
-    ):
+    if sesion.estado != SesionSIPED.Estado.ACTIVA or not sesion.cookies_cifradas:
         return f"La sesión de {username_intranet} no está activa."
 
     if not _bloquear_sesion(sesion):

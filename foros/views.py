@@ -39,7 +39,7 @@ def dashboard_view(request):
 
     context = {
         "expedientes_recientes": expedientes_recientes,
-        "total_expedientes":     total_expedientes,
-        "recordatorios":         [],   # placeholder — app Recordatorios pendiente
+        "total_expedientes": total_expedientes,
+        "recordatorios": [],  # placeholder — app Recordatorios pendiente
     }
     return render(request, "pages/dashboard.html", context)

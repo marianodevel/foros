@@ -2,8 +2,9 @@
 
 import re
 import unicodedata
-from typing import Any, Dict, List, Optional
+from typing import Any
 from urllib.parse import urljoin
+
 from bs4 import BeautifulSoup
 
 from . import constants
@@ -33,10 +34,11 @@ def _parece_pagina_documento(soup: BeautifulSoup) -> bool:
     return all(marca in texto for marca in _MARCAS_DOCUMENTO)
 
 
-def obtener_url_meta_refresh(html_content: str, base_url: str) -> Optional[str]:
+def obtener_url_meta_refresh(html_content: str, base_url: str) -> str | None:
     soup = BeautifulSoup(html_content, "html.parser")
     meta_refresh = soup.find(
-        "meta", attrs={"http-equiv": lambda x: x and x.lower() == "refresh"}
+        "meta",
+        attrs={"http-equiv": lambda x: x and x.lower() == "refresh"},
     )
 
     if meta_refresh:
@@ -51,7 +53,7 @@ def obtener_url_meta_refresh(html_content: str, base_url: str) -> Optional[str]:
     return None
 
 
-def obtener_enlace_token_siped(html_content: str) -> Optional[str]:
+def obtener_enlace_token_siped(html_content: str) -> str | None:
     soup = BeautifulSoup(html_content, "html.parser")
     enlace = soup.find(
         "a",
@@ -65,7 +67,7 @@ def obtener_enlace_token_siped(html_content: str) -> Optional[str]:
     return None
 
 
-def encontrar_siguiente_inicio_universal(html_text: str) -> Optional[int]:
+def encontrar_siguiente_inicio_universal(html_text: str) -> int | None:
     soup = BeautifulSoup(html_text, "html.parser")
     for element in soup.find_all(["button", "a", "input"]):
         texto = element.get_text(strip=True).upper()
@@ -73,13 +75,15 @@ def encontrar_siguiente_inicio_universal(html_text: str) -> Optional[int]:
 
         if "SIGUIENTE" in texto or "SIGUIENTE" in valor:
             contenido_logico = str(element.get("onclick", "")) + str(
-                element.get("href", "")
+                element.get("href", ""),
             )
             match = re.search(r"inicio[=\s'\"]+(\d+)", contenido_logico, re.IGNORECASE)
 
             if not match:
                 match = re.search(
-                    r"value[=\s'\"]+(\d+)", contenido_logico, re.IGNORECASE
+                    r"value[=\s'\"]+(\d+)",
+                    contenido_logico,
+                    re.IGNORECASE,
                 )
 
             if match:
@@ -88,7 +92,7 @@ def encontrar_siguiente_inicio_universal(html_text: str) -> Optional[int]:
     return None
 
 
-def parsear_lista_expedientes(html_content: str) -> List[Dict[str, str]]:
+def parsear_lista_expedientes(html_content: str) -> list[dict[str, str]]:
     soup = BeautifulSoup(html_content, "html.parser")
     tabla = soup.find("table", class_="table-striped")
     expedientes = []
@@ -97,7 +101,7 @@ def parsear_lista_expedientes(html_content: str) -> List[Dict[str, str]]:
         if _parece_pagina_sin_resultados(soup):
             return expedientes
         raise PaginaInesperada(
-            "La respuesta no contiene la tabla de expedientes esperada."
+            "La respuesta no contiene la tabla de expedientes esperada.",
         )
 
     for fila in tabla.find_all("tr"):
@@ -123,24 +127,44 @@ def parsear_lista_expedientes(html_content: str) -> List[Dict[str, str]]:
                 {
                     "expediente": exp_texto,
                     "caratula": columnas[1].get_text(strip=True),
-                    "partes": columnas[2].get_text(strip=True) if len(columnas) > 2 else "",
-                    "estado": columnas[3].get_text(strip=True) if len(columnas) > 3 else "",
-                    "fec_ult_mov": columnas[4].get_text(strip=True) if len(columnas) > 4 else "",
-                    "localidad": columnas[5].get_text(strip=True) if len(columnas) > 5 else "",
-                    "dependencia": columnas[6].get_text(strip=True) if len(columnas) > 6 else "",
-                    "secretaria": columnas[7].get_text(strip=True) if len(columnas) > 7 else "",
-                    "link_detalle": urljoin(constants.LISTA_EXPEDIENTES_URL, link_detalle) if link_detalle else "",
-                }
+                    "partes": columnas[2].get_text(strip=True)
+                    if len(columnas) > 2
+                    else "",
+                    "estado": columnas[3].get_text(strip=True)
+                    if len(columnas) > 3
+                    else "",
+                    "fec_ult_mov": columnas[4].get_text(strip=True)
+                    if len(columnas) > 4
+                    else "",
+                    "localidad": columnas[5].get_text(strip=True)
+                    if len(columnas) > 5
+                    else "",
+                    "dependencia": columnas[6].get_text(strip=True)
+                    if len(columnas) > 6
+                    else "",
+                    "secretaria": columnas[7].get_text(strip=True)
+                    if len(columnas) > 7
+                    else "",
+                    "link_detalle": urljoin(
+                        constants.LISTA_EXPEDIENTES_URL,
+                        link_detalle,
+                    )
+                    if link_detalle
+                    else "",
+                },
             )
 
     return expedientes
 
 
-def parsear_detalle_para_ajax_params(html_detalle: str) -> Dict[str, str]:
+def parsear_detalle_para_ajax_params(html_detalle: str) -> dict[str, str]:
     soup = BeautifulSoup(html_detalle, "html.parser")
     params = {}
 
-    input_id = soup.find("input", {"name": "id"}) or soup.find("input", {"name": "exp_id"})
+    input_id = soup.find("input", {"name": "id"}) or soup.find(
+        "input",
+        {"name": "exp_id"},
+    )
     if input_id:
         params["exp_id"] = input_id.get("value", "")
 
@@ -281,9 +305,7 @@ def parsear_movimientos_de_ajax_html(
         else:
             font_tag = columnas[indice_descripcion].find("font", title=True)
             descripcion = (
-                font_tag.get("title", "").strip()
-                if font_tag
-                else textos["descripcion"]
+                font_tag.get("title", "").strip() if font_tag else textos["descripcion"]
             )
 
         movimientos.append(
@@ -310,7 +332,7 @@ def parsear_movimientos_de_ajax_html(
 
 
 def normalizar_url_pdf(url_sucia: str, tipo: str = "principal") -> str:
-    """Reescribe las direcciones relativas y absolutas del motor legacy de renderizado."""
+    """Reescribe URLs relativas y absolutas del motor legacy."""
     base_resolve_url = f"{constants.BASE_URL}/siped/expediente/buscar/"
     url_resuelta = urljoin(base_resolve_url, url_sucia)
 
@@ -321,7 +343,7 @@ def normalizar_url_pdf(url_sucia: str, tipo: str = "principal") -> str:
     return url_resuelta
 
 
-def parsear_pagina_documento(html_content: str) -> Dict[str, Any]:
+def parsear_pagina_documento(html_content: str) -> dict[str, Any]:
     soup = BeautifulSoup(html_content, "html.parser")
     data = {
         "url_pdf_principal": None,
@@ -330,19 +352,27 @@ def parsear_pagina_documento(html_content: str) -> Dict[str, Any]:
         "es_documento": _parece_pagina_documento(soup),
     }
 
-    link_principal = soup.find("a", href=re.compile(r"pdfabogado|descargar", re.IGNORECASE))
+    link_principal = soup.find(
+        "a",
+        href=re.compile(r"pdfabogado|descargar", re.IGNORECASE),
+    )
     if link_principal:
-        data["url_pdf_principal"] = normalizar_url_pdf(link_principal.get("href"), "principal")
+        data["url_pdf_principal"] = normalizar_url_pdf(
+            link_principal.get("href"),
+            "principal",
+        )
 
     for a_tag in soup.find_all("a", href=re.compile(r"ver_adjunto_escrito\.php")):
         data["adjuntos"].append(
             {
                 "nombre": a_tag.get_text(strip=True),
                 "url": normalizar_url_pdf(a_tag.get("href"), "adjunto"),
-            }
+            },
         )
 
-    firmantes_td = soup.find(lambda tag: tag.name == "td" and "Firmado electr" in tag.text)
+    firmantes_td = soup.find(
+        lambda tag: tag.name == "td" and "Firmado electr" in tag.text,
+    )
     if firmantes_td:
         tabla_firmas = firmantes_td.find_parent("table")
         if tabla_firmas:
@@ -355,13 +385,13 @@ def parsear_pagina_documento(html_content: str) -> Dict[str, Any]:
                             "cargo": cols[0].get_text(strip=True),
                             "nombre": cols[1].get_text(strip=True),
                             "fecha": cols[2].get_text(strip=True),
-                        }
+                        },
                     )
 
     return data
 
 
-def parsear_lista_publica(html_content: str) -> List[Dict[str, Optional[str]]]:
+def parsear_lista_publica(html_content: str) -> list[dict[str, str | None]]:
     soup = BeautifulSoup(html_content, "html.parser")
     tabla = soup.find("table", class_="table-striped")
     expedientes = []
@@ -370,7 +400,7 @@ def parsear_lista_publica(html_content: str) -> List[Dict[str, Optional[str]]]:
         if _parece_pagina_sin_resultados(soup):
             return expedientes
         raise PaginaInesperada(
-            "La respuesta no contiene la tabla pública de expedientes esperada."
+            "La respuesta no contiene la tabla pública de expedientes esperada.",
         )
 
     for fila in tabla.find_all("tr"):
@@ -386,7 +416,10 @@ def parsear_lista_publica(html_content: str) -> List[Dict[str, Optional[str]]]:
                 match = re.search(r"id=(\d+)", btn_link.get("onclick", ""))
                 if match:
                     exp_id = match.group(1)
-                    link_detalle = f"../expediente/expediente/buscar/DetalleExpediente.php?id={exp_id}"
+                    link_detalle = (
+                        "../expediente/expediente/buscar/DetalleExpediente.php"
+                        f"?id={exp_id}"
+                    )
 
             expedientes.append(
                 {
@@ -398,8 +431,13 @@ def parsear_lista_publica(html_content: str) -> List[Dict[str, Optional[str]]]:
                     "localidad": columnas[4].get_text(strip=True),
                     "dependencia": columnas[5].get_text(strip=True),
                     "secretaria": columnas[6].get_text(strip=True),
-                    "link_detalle": urljoin(constants.LISTA_EXPEDIENTES_URL, link_detalle) if link_detalle else None,
-                }
+                    "link_detalle": urljoin(
+                        constants.LISTA_EXPEDIENTES_URL,
+                        link_detalle,
+                    )
+                    if link_detalle
+                    else None,
+                },
             )
 
     return expedientes
