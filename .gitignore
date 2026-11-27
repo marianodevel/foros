@@ -276,3 +276,10 @@ foros/media/
 .env
 .envs/*
 !.envs/.local/
+
+# Agent / AI tooling local
+.agents/
+.aider-desk/
+.claude/
+.opencode/
+skills-lock.json
