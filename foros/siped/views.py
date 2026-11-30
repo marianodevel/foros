@@ -3,6 +3,7 @@
 import csv
 import json
 import logging
+from dataclasses import dataclass
 from datetime import timedelta
 from functools import wraps
 from pathlib import Path
@@ -272,6 +273,59 @@ def fragmento_mensajes(request):
     return render(request, "siped/_fragmento_mensajes.html")
 
 
+@dataclass
+class NovedadAgrupada:
+    """Una fila de novedades: todos los eventos de un mismo expediente."""
+
+    novedades: list[NovedadSIPED]
+    movimientos_vinculados: list[Movimiento]
+
+    @property
+    def pk(self) -> int:
+        return self.novedades[0].pk
+
+    @property
+    def expediente(self) -> Expediente:
+        return self.novedades[0].expediente
+
+    @property
+    def expediente_id(self) -> int:
+        return self.novedades[0].expediente_id
+
+    @property
+    def tipo(self) -> str:
+        return self.novedades[0].tipo
+
+    @property
+    def detalle(self) -> str:
+        if len(self.novedades) == 1:
+            return self.novedades[0].detalle
+        if self.movimientos_vinculados:
+            return f"{len(self.movimientos_vinculados)} movimientos nuevos"
+        return f"{len(self.novedades)} novedades detectadas"
+
+    @property
+    def detectada_en(self):
+        return self.novedades[0].detectada_en
+
+    @property
+    def vista(self) -> bool:
+        return all(novedad.vista for novedad in self.novedades)
+
+    def get_tipo_display(self) -> str:
+        return self.novedades[0].get_tipo_display()
+
+    @property
+    def movimientos_mostrados(self) -> list[Movimiento]:
+        if self.movimientos_vinculados:
+            return self.movimientos_vinculados
+        return self.expediente.movimientos_recientes[:3]
+
+    @property
+    def movimientos_es_fallback(self) -> bool:
+        return not self.movimientos_vinculados
+
+
 def _novedades_visibles(usuario):
     """Novedades procesadas que tienen movimientos nuevos para mostrar."""
     return (
@@ -281,15 +335,37 @@ def _novedades_visibles(usuario):
             cantidad_movimientos__gt=0,
         )
         .select_related("expediente")
-        .order_by("-detectada_en")
+        .order_by("-detectada_en", "-id")
     )
+
+
+def _agrupar_novedades_por_expediente(novedades):
+    """Agrupa por expediente; requiere ``expediente__movimientos`` precargado."""
+    grupos: dict[int, list[NovedadSIPED]] = {}
+    for novedad in novedades:
+        grupos.setdefault(novedad.expediente_id, []).append(novedad)
+
+    agrupadas = []
+    for eventos in grupos.values():
+        ids_eventos = {novedad.pk for novedad in eventos}
+        movimientos = [
+            movimiento
+            for movimiento in eventos[0].expediente.movimientos_recientes
+            if movimiento.novedad_id in ids_eventos
+        ]
+        agrupadas.append(NovedadAgrupada(eventos, movimientos))
+    return agrupadas
 
 
 def _token_novedades(usuario) -> str:
     """Identifica el estado visible de las novedades para el auto-refresco."""
     resumen = _novedades_visibles(usuario).aggregate(
-        total=Count("id"),
-        sin_ver=Count("id", filter=Q(vista=False)),
+        total=Count("expediente_id", distinct=True),
+        sin_ver=Count(
+            "expediente_id",
+            distinct=True,
+            filter=Q(vista=False),
+        ),
         ultima_id=Max("id"),
         ultima_fecha=Max("detectada_en"),
     )
@@ -301,36 +377,52 @@ def _token_novedades(usuario) -> str:
 
 def _resumen_novedades(usuario) -> dict:
     """Contadores y token que comparten las pestañas de escritorio."""
+    sin_ver = (
+        _novedades_visibles(usuario)
+        .filter(vista=False)
+        .aggregate(
+            total=Count("expediente_id", distinct=True),
+        )
+    )
     return {
-        "total_novedades": _novedades_visibles(usuario).filter(vista=False).count(),
+        "total_novedades": sin_ver["total"],
         "novedades_token": _token_novedades(usuario),
     }
 
 
 def _novedades_con_movimientos(usuario):
-    """Novedades visibles con el texto de los movimientos ya precargado."""
-    novedades = list(
-        _novedades_visibles(usuario).prefetch_related(
-            Prefetch(
-                "movimientos",
-                queryset=_movimientos_ordenados().prefetch_related("documentos"),
-                to_attr="movimientos_vinculados",
-            ),
+    """Una tarjeta por expediente con sus eventos y movimientos precargados."""
+    ultimos = list(
+        _novedades_visibles(usuario)
+        .order_by()
+        .values("expediente_id")
+        .annotate(ultima=Max("detectada_en"), ultimo_id=Max("id"))
+        .order_by("-ultima", "-ultimo_id")[:10],
+    )
+    ids_expedientes = [fila["expediente_id"] for fila in ultimos]
+    if not ids_expedientes:
+        return []
+
+    novedades = (
+        _novedades_visibles(usuario)
+        .filter(expediente_id__in=ids_expedientes)
+        .prefetch_related(
             Prefetch(
                 "expediente__movimientos",
-                queryset=_movimientos_ordenados(),
+                queryset=_movimientos_ordenados().prefetch_related("documentos"),
                 to_attr="movimientos_recientes",
             ),
-        )[:10],
+        )
     )
-    for novedad in novedades:
-        if novedad.movimientos_vinculados:
-            novedad.movimientos_mostrados = novedad.movimientos_vinculados
-            novedad.movimientos_es_fallback = False
-        else:
-            novedad.movimientos_mostrados = novedad.expediente.movimientos_recientes[:3]
-            novedad.movimientos_es_fallback = True
-    return novedades
+    por_expediente = {
+        agrupada.expediente_id: agrupada
+        for agrupada in _agrupar_novedades_por_expediente(novedades)
+    }
+    return [
+        por_expediente[expediente_id]
+        for expediente_id in ids_expedientes
+        if expediente_id in por_expediente
+    ]
 
 
 @siped_login_required
@@ -1128,7 +1220,8 @@ def _contexto_movil(request) -> dict:
             usuario_asignado=usuario,
             procesada=True,
             vista=False,
-        ).count(),
+            expediente__origen="PRIVADO",
+        ).aggregate(total=Count("expediente_id", distinct=True))["total"],
         "sesion_siped": sesion,
         "sesion_activa": bool(
             sesion and sesion.estado == SesionSIPED.Estado.ACTIVA,
@@ -1148,6 +1241,29 @@ def _contexto_movil(request) -> dict:
     }
 
 
+def _ultimas_novedades_por_expediente(usuario, limite: int):
+    """Devuelve la novedad más reciente de cada expediente, hasta ``limite``."""
+    vistas: set[int] = set()
+    resultado = []
+    novedades = (
+        NovedadSIPED.objects.filter(
+            usuario_asignado=usuario,
+            procesada=True,
+            expediente__origen="PRIVADO",
+        )
+        .select_related("expediente")
+        .order_by("-detectada_en", "-id")
+    )
+    for novedad in novedades:
+        if novedad.expediente_id in vistas:
+            continue
+        vistas.add(novedad.expediente_id)
+        resultado.append(novedad)
+        if len(resultado) == limite:
+            break
+    return resultado
+
+
 @movel_login_required
 def movel_index(request):
     """Resumen de la PWA: contadores y últimas novedades."""
@@ -1155,13 +1271,10 @@ def movel_index(request):
     ctx.update(
         {
             "titulo": "Inicio",
-            "novedades": NovedadSIPED.objects.filter(
-                usuario_asignado=ctx["usuario"],
-                procesada=True,
-                expediente__origen="PRIVADO",
-            )
-            .select_related("expediente")
-            .order_by("-detectada_en")[:5],
+            "novedades": _ultimas_novedades_por_expediente(
+                ctx["usuario"],
+                limite=5,
+            ),
         },
     )
     return render(request, "siped/movil/index.html", ctx)
@@ -1246,9 +1359,9 @@ def _agrupar_novedades_por_fecha(novedades):
 
 @movel_login_required
 def movel_novedades(request):
-    """Novedades detectadas por el polling automático."""
+    """Novedades detectadas por el polling automático, una por expediente."""
     ctx = _contexto_movil(request)
-    novedades = list(
+    novedades = _agrupar_novedades_por_expediente(
         NovedadSIPED.objects.filter(
             usuario_asignado=ctx["usuario"],
             procesada=True,
@@ -1257,25 +1370,13 @@ def movel_novedades(request):
         .select_related("expediente")
         .prefetch_related(
             Prefetch(
-                "movimientos",
-                queryset=_movimientos_ordenados(),
-                to_attr="movimientos_vinculados",
-            ),
-            Prefetch(
                 "expediente__movimientos",
                 queryset=_movimientos_ordenados(),
                 to_attr="movimientos_recientes",
             ),
         )
-        .order_by("-detectada_en"),
+        .order_by("-detectada_en", "-id"),
     )
-    for novedad in novedades:
-        if novedad.movimientos_vinculados:
-            novedad.movimientos_mostrados = novedad.movimientos_vinculados
-            novedad.movimientos_es_fallback = False
-        else:
-            novedad.movimientos_mostrados = novedad.expediente.movimientos_recientes[:3]
-            novedad.movimientos_es_fallback = True
     ctx.update(
         {
             "titulo": "Novedades",

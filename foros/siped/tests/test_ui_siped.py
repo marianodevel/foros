@@ -120,6 +120,68 @@ class TestDetalleNovedad:
         assert "novedades_token" in respuesta.context
 
 
+class TestAgrupacionNovedades:
+    def test_dos_novedades_del_mismo_expediente_generan_una_tarjeta(
+        self,
+        cliente,
+        novedad,
+        movimiento,
+    ) -> None:
+        segunda = NovedadSIPED.objects.create(
+            usuario_asignado="abogado",
+            expediente=novedad.expediente,
+            tipo=NovedadSIPED.Tipo.MOVIMIENTOS_NUEVOS,
+            procesada=True,
+            cantidad_movimientos=1,
+            detalle="1 movimientos nuevos",
+        )
+        segundo_movimiento = Movimiento.objects.create(
+            expediente=novedad.expediente,
+            novedad=segunda,
+            codigo_escrito="PE7654321-2024",
+            descripcion="SEGUNDO MOVIMIENTO DEL EXPEDIENTE",
+            fecha_presentacion=timezone.now(),
+            tipo="ESCRITO",
+            estado="PUBLICADO",
+            generado_por="ABOGADO",
+        )
+
+        with patch("foros.siped.views._sesion_remota_valida", return_value=True):
+            respuesta = cliente.get(reverse("siped:indice"))
+
+        contenido = respuesta.content.decode()
+        assert len(respuesta.context["novedades"]) == 1
+        assert respuesta.context["total_novedades"] == 1
+        assert contenido.count('id="detalle-novedad-') == 1
+        assert movimiento.descripcion in contenido
+        assert segundo_movimiento.descripcion in contenido
+        assert "2 movimientos nuevos" in contenido
+
+    def test_una_novedad_nueva_del_mismo_expediente_actualiza_el_token(
+        self,
+        cliente,
+        novedad,
+    ) -> None:
+        with patch("foros.siped.views._sesion_remota_valida", return_value=True):
+            indice = cliente.get(reverse("siped:indice"))
+
+        NovedadSIPED.objects.create(
+            usuario_asignado="abogado",
+            expediente=novedad.expediente,
+            tipo=NovedadSIPED.Tipo.MOVIMIENTOS_NUEVOS,
+            procesada=True,
+            cantidad_movimientos=1,
+        )
+
+        respuesta = cliente.get(
+            reverse("siped:fragmento_novedades"),
+            {"token": indice.context["novedades_token"]},
+        )
+
+        assert respuesta.status_code == HTTPStatus.NO_CONTENT
+        assert respuesta["HX-Refresh"] == "true"
+
+
 class TestAutoRefrescoNovedades:
     def test_sin_cambios_no_recarga(self, cliente, novedad) -> None:
         with patch("foros.siped.views._sesion_remota_valida", return_value=True):

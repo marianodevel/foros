@@ -369,6 +369,65 @@ class TestVistasMoviles:
 
         assert len(cinco_novedades) == len(una_novedad)
 
+    def test_dos_novedades_del_mismo_expediente_generan_una_entrada(
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        novedad,
+    ) -> None:
+        segunda = NovedadSIPED.objects.create(
+            usuario_asignado="abogado",
+            expediente=novedad.expediente,
+            tipo=NovedadSIPED.Tipo.MOVIMIENTOS_NUEVOS,
+            procesada=True,
+            cantidad_movimientos=1,
+            detalle="1 movimientos nuevos",
+        )
+        Movimiento.objects.create(
+            expediente=novedad.expediente,
+            novedad=novedad,
+            tipo="ESCRITO",
+            descripcion="PRIMER MOVIMIENTO AGRUPADO",
+            fecha_presentacion=timezone.now(),
+        )
+        Movimiento.objects.create(
+            expediente=novedad.expediente,
+            novedad=segunda,
+            tipo="ESCRITO",
+            descripcion="SEGUNDO MOVIMIENTO AGRUPADO",
+            fecha_presentacion=timezone.now(),
+        )
+
+        respuesta = cliente_movil.get(reverse("siped:movel_novedades"))
+
+        contenido = respuesta.content.decode()
+        assert len(respuesta.context["novedades"]) == 1
+        assert respuesta.context["total_novedades"] == 1
+        assert contenido.count("123/2024") == 1
+        assert "PRIMER MOVIMIENTO AGRUPADO" in contenido
+        assert "SEGUNDO MOVIMIENTO AGRUPADO" in contenido
+        assert "2 movimientos nuevos" in contenido
+
+    def test_inicio_muestra_una_sola_novedad_por_expediente(
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        novedad,
+    ) -> None:
+        NovedadSIPED.objects.create(
+            usuario_asignado="abogado",
+            expediente=novedad.expediente,
+            tipo=NovedadSIPED.Tipo.MOVIMIENTOS_NUEVOS,
+            procesada=True,
+            cantidad_movimientos=1,
+        )
+
+        respuesta = cliente_movil.get(reverse("siped:movel_index"))
+
+        assert len(respuesta.context["novedades"]) == 1
+        assert respuesta.context["total_novedades"] == 1
+        assert respuesta.content.decode().count("123/2024") == 1
+
     def test_novedades_oculta_expedientes_publicos(
         self,
         cliente_movil,
