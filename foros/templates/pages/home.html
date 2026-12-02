@@ -5,7 +5,7 @@
 {% block content %}
   <div class="container mt-5">
     <div class="row justify-content-center">
-      <div class="col-md-10">
+      <div class="col-md-11">
         <div class="p-5 text-center bg-body-tertiary rounded-3 shadow-sm border">
           <h1 class="text-body-emphasis display-5 fw-bold">Sistema Foros</h1>
           <p class="lead mt-3 text-muted">
@@ -14,7 +14,35 @@
 
           <hr class="my-4" />
 
-          <div class="row row-cols-1 row-cols-md-2 g-4 mt-2">
+          <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4 mt-2">
+            <div class="col">
+              <div class="card border-primary h-100">
+                <div class="card-body d-flex flex-column">
+                  <h2 class="card-title h5">Causas</h2>
+                  <p class="card-text small text-muted flex-grow-1">
+                    Expedientes judiciales y administrativos, con juzgado, secretaría, partes y responsables.
+                  </p>
+                  <a href="{% url 'core:causa_lista' %}" class="btn btn-primary w-100 mt-2">
+                    Ver causas
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div class="col">
+              <div class="card border-primary h-100">
+                <div class="card-body d-flex flex-column">
+                  <h2 class="card-title h5">Contactos</h2>
+                  <p class="card-text small text-muted flex-grow-1">
+                    Directorio centralizado de clientes, contrapartes, colegas, juzgados, organismos y peritos.
+                  </p>
+                  <a href="{% url 'contactos:lista' %}" class="btn btn-primary w-100 mt-2">
+                    Ver contactos
+                  </a>
+                </div>
+              </div>
+            </div>
+
             <div class="col">
               <div class="card border-primary h-100">
                 <div class="card-body d-flex flex-column">
@@ -30,7 +58,7 @@
             </div>
 
             <div class="col">
-              <div class="card border-primary h-100 shadow-sm">
+              <div class="card border-primary h-100">
                 <div class="card-body d-flex flex-column">
                   <h2 class="card-title h5">Dashboard</h2>
                   <p class="card-text small text-muted flex-grow-1">
@@ -39,20 +67,6 @@
                   <a href="{% url 'dashboard' %}" class="btn btn-primary w-100 mt-2">
                     Ir al Dashboard
                   </a>
-                </div>
-              </div>
-            </div>
-
-            <div class="col">
-              <div class="card border-secondary h-100">
-                <div class="card-body d-flex flex-column">
-                  <h2 class="card-title h5">Contactos</h2>
-                  <p class="card-text small text-muted flex-grow-1">
-                    Directorio centralizado de clientes, contrapartes, colegas y funcionarios judiciales.
-                  </p>
-                  <button type="button" class="btn btn-secondary w-100 mt-2" disabled>
-                    Próximamente
-                  </button>
                 </div>
               </div>
             </div>
