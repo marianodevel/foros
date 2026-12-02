@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+from typing import cast
+
+from django import forms
+
+from foros.contactos.constants import TipoContacto
+from foros.contactos.forms import FormularioBase
+from foros.contactos.models import Contacto
+
+from .constants import EstadoCausa
+from .models import Causa
+from .models import CausaContacto
+from .models import CuentaExterna
+from .models import SistemaExterno
+
+
+class CausaForm(FormularioBase):
+    class Meta:
+        model = Causa
+        fields = [
+            "tipo",
+            "numero",
+            "caratula",
+            "estado",
+            "notas",
+            "juzgado",
+            "secretaria",
+            "organismo",
+        ]
+        widgets = {
+            "estado": forms.TextInput(attrs={"list": "estados-causa"}),
+            "notas": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        cast(
+            "forms.ModelChoiceField",
+            self.fields["juzgado"],
+        ).queryset = Contacto.objects.filter(
+            tipo=TipoContacto.JUZGADO,
+            activo=True,
+        )
+        cast(
+            "forms.ModelChoiceField",
+            self.fields["organismo"],
+        ).queryset = Contacto.objects.filter(
+            tipo=TipoContacto.ORGANISMO,
+            activo=True,
+        )
+        self.estados_sugeridos = EstadoCausa.values
+
+
+class CausaContactoForm(FormularioBase):
+    class Meta:
+        model = CausaContacto
+        fields = ["contacto", "rol"]
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        cast(
+            "forms.ModelChoiceField",
+            self.fields["contacto"],
+        ).queryset = Contacto.objects.filter(activo=True)
+
+
+class CuentaExternaForm(FormularioBase):
+    class Meta:
+        model = CuentaExterna
+        fields = ["sistema", "identificador"]
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        campo_sistema = cast("forms.ModelChoiceField", self.fields["sistema"])
+        campo_sistema.queryset = SistemaExterno.objects.filter(activo=True)

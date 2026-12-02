@@ -1,0 +1,27 @@
+{% if pagina.paginator.num_pages > 1 %}
+  <nav aria-label="Paginación">
+    <ul class="pagination">
+      {% if pagina.has_previous %}
+        <li class="page-item">
+          <a class="page-link"
+             href="{% querystring page=pagina.previous_page_number %}"
+             hx-get="{% querystring page=pagina.previous_page_number %}"
+             hx-target="{{ destino }}"
+             hx-swap="innerHTML">Anterior</a>
+        </li>
+      {% endif %}
+      <li class="page-item disabled">
+        <span class="page-link">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+      </li>
+      {% if pagina.has_next %}
+        <li class="page-item">
+          <a class="page-link"
+             href="{% querystring page=pagina.next_page_number %}"
+             hx-get="{% querystring page=pagina.next_page_number %}"
+             hx-target="{{ destino }}"
+             hx-swap="innerHTML">Siguiente</a>
+        </li>
+      {% endif %}
+    </ul>
+  </nav>
+{% endif %}

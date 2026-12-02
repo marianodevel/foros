@@ -45,7 +45,8 @@
     {% block htmx %}
     {% endblock htmx %}
   </head>
-  <body class="{% block bodyclass %}{% endblock bodyclass %}">
+  <body class="{% block bodyclass %}{% endblock bodyclass %}"
+        hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     {% block body %}
       <a class="visually-hidden-focusable skip-link" href="#contenido-principal">Saltar al contenido</a>
       <header class="mb-1">
@@ -74,6 +75,16 @@
                     <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"
                        {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}
                        href="{% url 'dashboard' %}">Dashboard</a>
+                  </li>
+                  <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.namespace == 'core' and request.resolver_match.url_name == 'causa_lista' %}active{% endif %}"
+                       {% if request.resolver_match.namespace == 'core' and request.resolver_match.url_name == 'causa_lista' %}aria-current="page"{% endif %}
+                       href="{% url 'core:causa_lista' %}">Causas</a>
+                  </li>
+                  <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.namespace == 'contactos' %}active{% endif %}"
+                       {% if request.resolver_match.namespace == 'contactos' %}aria-current="page"{% endif %}
+                       href="{% url 'contactos:lista' %}">Contactos</a>
                   </li>
                   <li class="nav-item">
                     <a class="nav-link {% if request.resolver_match.namespace == 'siped' %}active{% endif %}"

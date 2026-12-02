@@ -1,0 +1,206 @@
+from __future__ import annotations
+
+from http import HTTPStatus
+
+import pytest
+from django.urls import reverse
+
+from foros.contactos.constants import TipoContacto
+from foros.contactos.models import Contacto
+from foros.core.constants import TipoCausa
+from foros.core.models import Causa
+from foros.core.models import CausaContacto
+from foros.core.models import CausaUsuario
+from foros.core.models import CuentaExterna
+from foros.core.models import RolContacto
+from foros.core.models import SistemaExterno
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def causa(user) -> Causa:
+    causa = Causa.objects.create(
+        tipo=TipoCausa.JUDICIAL,
+        numero="123/2024",
+        caratula="Pérez c/ Estado",
+    )
+    CausaUsuario.objects.create(causa=causa, usuario=user)
+    return causa
+
+
+def test_anonimo_es_redirigido_al_login(client) -> None:
+    respuesta = client.get(reverse("core:causa_lista"))
+
+    assert respuesta.status_code == HTTPStatus.FOUND
+    assert reverse("account_login") in respuesta["Location"]
+
+
+def test_lista_muestra_causas(client, user, causa) -> None:
+    client.force_login(user)
+
+    respuesta = client.get(reverse("core:causa_lista"))
+
+    assert respuesta.status_code == HTTPStatus.OK
+    assert "123/2024" in respuesta.content.decode()
+
+
+def test_filtro_por_numero(client, user, causa) -> None:
+    Causa.objects.create(tipo=TipoCausa.ADMINISTRATIVA, numero="999/2025")
+    client.force_login(user)
+
+    respuesta = client.get(reverse("core:causa_lista"), {"q": "123"})
+
+    contenido = respuesta.content.decode()
+    assert "123/2024" in contenido
+    assert "999/2025" not in contenido
+
+
+def test_filtro_solo_mias(client, user, causa) -> None:
+    ajena = Causa.objects.create(tipo=TipoCausa.JUDICIAL, numero="999/2025")
+    client.force_login(user)
+
+    respuesta = client.get(reverse("core:causa_lista"), {"mias": "1"})
+
+    contenido = respuesta.content.decode()
+    assert "123/2024" in contenido
+    assert ajena.numero not in contenido
+
+
+def test_filtro_htmx_devuelve_solo_la_tabla(client, user, causa) -> None:
+    client.force_login(user)
+
+    respuesta = client.get(
+        reverse("core:causa_lista"),
+        {"q": "123"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    contenido = respuesta.content.decode()
+    assert respuesta.status_code == HTTPStatus.OK
+    assert "123/2024" in contenido
+    assert "<html" not in contenido
+
+
+def test_formulario_de_causa_se_renderiza(client, user) -> None:
+    client.force_login(user)
+
+    respuesta = client.get(reverse("core:causa_crear"))
+
+    assert respuesta.status_code == HTTPStatus.OK
+    assert "Nueva causa" in respuesta.content.decode()
+
+
+def test_crear_causa(client, user) -> None:
+    client.force_login(user)
+
+    respuesta = client.post(
+        reverse("core:causa_crear"),
+        {
+            "tipo": TipoCausa.ADMINISTRATIVA,
+            "numero": "45/2026",
+            "caratula": "Expediente administrativo",
+            "estado": "En trámite",
+            "notas": "",
+            "juzgado": "",
+            "secretaria": "",
+            "organismo": "",
+        },
+    )
+
+    assert respuesta.status_code == HTTPStatus.FOUND
+    causa = Causa.objects.get(numero="45/2026")
+    assert causa.tipo == TipoCausa.ADMINISTRATIVA
+    assert causa.creado_por == user
+
+
+def test_detalle_muestra_contactos(client, user, causa) -> None:
+    abogado = Contacto.objects.create(
+        tipo=TipoContacto.ABOGADO,
+        nombre="Gómez, Ana",
+    )
+    rol = RolContacto.objects.create(nombre="Patrocinante")
+    CausaContacto.objects.create(causa=causa, contacto=abogado, rol=rol)
+    client.force_login(user)
+
+    respuesta = client.get(reverse("core:causa_detalle", args=[causa.pk]))
+
+    contenido = respuesta.content.decode()
+    assert "Gómez, Ana" in contenido
+    assert "Patrocinante" in contenido
+
+
+def test_agregar_contacto_por_htmx(client, user, causa) -> None:
+    abogado = Contacto.objects.create(
+        tipo=TipoContacto.ABOGADO,
+        nombre="Gómez, Ana",
+    )
+    rol = RolContacto.objects.create(nombre="Patrocinante")
+    client.force_login(user)
+
+    respuesta = client.post(
+        reverse("core:causa_contacto_agregar", args=[causa.pk]),
+        {"contacto": abogado.pk, "rol": rol.pk},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert respuesta.status_code == HTTPStatus.OK
+    assert CausaContacto.objects.filter(causa=causa, contacto=abogado).exists()
+    contenido = respuesta.content.decode()
+    assert "Gómez, Ana" in contenido
+    assert "<html" not in contenido
+
+
+def test_quitar_contacto_por_htmx(client, user, causa) -> None:
+    abogado = Contacto.objects.create(
+        tipo=TipoContacto.ABOGADO,
+        nombre="Gómez, Ana",
+    )
+    rol = RolContacto.objects.create(nombre="Patrocinante")
+    vinculo = CausaContacto.objects.create(causa=causa, contacto=abogado, rol=rol)
+    client.force_login(user)
+
+    respuesta = client.post(
+        reverse("core:causa_contacto_quitar", args=[causa.pk, vinculo.pk]),
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert respuesta.status_code == HTTPStatus.OK
+    assert not CausaContacto.objects.filter(pk=vinculo.pk).exists()
+
+
+def test_eliminar_causa(client, user, causa) -> None:
+    client.force_login(user)
+
+    respuesta = client.post(reverse("core:causa_eliminar", args=[causa.pk]))
+
+    assert respuesta.status_code == HTTPStatus.FOUND
+    assert not Causa.objects.filter(pk=causa.pk).exists()
+
+
+def test_agregar_cuenta_externa_propia(client, user) -> None:
+    sistema = SistemaExterno.objects.create(codigo="siped", nombre="SIPED")
+    client.force_login(user)
+
+    respuesta = client.post(
+        reverse("core:cuentas"),
+        {"sistema": sistema.pk, "identificador": "jperez"},
+    )
+
+    assert respuesta.status_code == HTTPStatus.FOUND
+    assert CuentaExterna.objects.filter(usuario=user, identificador="jperez").exists()
+
+
+def test_eliminar_cuenta_externa(client, user) -> None:
+    sistema = SistemaExterno.objects.create(codigo="siped", nombre="SIPED")
+    cuenta = CuentaExterna.objects.create(
+        usuario=user,
+        sistema=sistema,
+        identificador="jperez",
+    )
+    client.force_login(user)
+
+    respuesta = client.post(reverse("core:cuenta_eliminar", args=[cuenta.pk]))
+
+    assert respuesta.status_code == HTTPStatus.FOUND
+    assert not CuentaExterna.objects.filter(pk=cuenta.pk).exists()

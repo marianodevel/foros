@@ -1,0 +1,38 @@
+{% extends "base_app.html" %}
+
+{% load crispy_forms_tags %}
+
+{% block title %}{{ titulo }}{% endblock title %}
+
+{% block content %}
+  <h1 class="h3 mb-3">{{ titulo }}</h1>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% crispy form %}
+
+    {% if detalle_form %}
+      <fieldset class="mb-4">
+        <legend class="h5">Datos del tipo</legend>
+        {% crispy detalle_form %}
+      </fieldset>
+    {% endif %}
+
+    {% for bloque in formsets %}
+      <fieldset class="mb-4">
+        <legend class="h5">{{ bloque.titulo }}</legend>
+        {{ bloque.formset.management_form }}
+        {% for formset_form in bloque.formset %}
+          <div class="border rounded p-3 mb-2">
+            {% crispy formset_form %}
+          </div>
+        {% endfor %}
+      </fieldset>
+    {% endfor %}
+
+    <div class="d-flex gap-2">
+      <button class="btn btn-primary" type="submit">Guardar</button>
+      <a class="btn btn-outline-secondary" href="{{ cancelar }}">Cancelar</a>
+    </div>
+  </form>
+{% endblock content %}

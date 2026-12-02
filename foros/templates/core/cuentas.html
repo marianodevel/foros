@@ -1,0 +1,42 @@
+{% extends "base_app.html" %}
+
+{% load crispy_forms_tags %}
+
+{% block title %}Mis cuentas externas{% endblock title %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Mis cuentas externas</h1>
+  <p class="text-body-secondary">
+    Asociá tu usuario de cada sistema externo (por ejemplo SIPED) para que las
+    causas se vinculen automáticamente a tu perfil.
+  </p>
+
+  <div class="row g-4">
+    <div class="col-md-7">
+      <ul class="list-group">
+        {% for cuenta in cuentas %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>
+              <strong>{{ cuenta.sistema }}</strong>: {{ cuenta.identificador }}
+              {% if not cuenta.activo %}<span class="badge text-bg-secondary">Inactiva</span>{% endif %}
+            </span>
+            <form method="post" action="{% url 'core:cuenta_eliminar' cuenta.pk %}">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-danger" type="submit">Eliminar</button>
+            </form>
+          </li>
+        {% empty %}
+          <li class="list-group-item">Todavía no asociaste ninguna cuenta.</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="col-md-5">
+      <h2 class="h5">Agregar cuenta</h2>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% crispy form %}
+        <button class="btn btn-primary" type="submit">Agregar</button>
+      </form>
+    </div>
+  </div>
+{% endblock content %}

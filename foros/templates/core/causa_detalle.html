@@ -1,0 +1,109 @@
+{% extends "base_app.html" %}
+
+{% load crispy_forms_tags %}
+
+{% block title %}Causa {{ causa.numero }}{% endblock title %}
+
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">
+      {{ causa.numero }}
+      {% if causa.caratula %}<span class="text-body-secondary fs-6">{{ causa.caratula }}</span>{% endif %}
+    </h1>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-secondary" href="{% url 'core:causa_editar' causa.pk %}">Editar</a>
+      <a class="btn btn-outline-danger" href="{% url 'core:causa_eliminar' causa.pk %}">Eliminar</a>
+    </div>
+  </div>
+
+  <dl class="row">
+    <dt class="col-sm-3">Tipo</dt>
+    <dd class="col-sm-9">{{ causa.get_tipo_display }}</dd>
+    <dt class="col-sm-3">Estado</dt>
+    <dd class="col-sm-9">{{ causa.estado|default:"—" }}</dd>
+    <dt class="col-sm-3">Juzgado</dt>
+    <dd class="col-sm-9">
+      {% if causa.juzgado %}
+        <a href="{% url 'contactos:detalle' causa.juzgado.pk %}">{{ causa.juzgado.nombre }}</a>
+      {% else %}
+        —
+      {% endif %}
+    </dd>
+    <dt class="col-sm-3">Secretaría</dt>
+    <dd class="col-sm-9">{{ causa.secretaria.nombre|default:"—" }}</dd>
+    <dt class="col-sm-3">Organismo</dt>
+    <dd class="col-sm-9">
+      {% if causa.organismo %}
+        <a href="{% url 'contactos:detalle' causa.organismo.pk %}">{{ causa.organismo.nombre }}</a>
+      {% else %}
+        —
+      {% endif %}
+    </dd>
+    <dt class="col-sm-3">Sistema externo</dt>
+    <dd class="col-sm-9">
+      {% if causa.sistema %}{{ causa.sistema }} (referencia {{ causa.referencia_externa }}){% else %}—{% endif %}
+    </dd>
+    <dt class="col-sm-3">Responsables</dt>
+    <dd class="col-sm-9">
+      {% for asignacion in usuarios %}
+        {{ asignacion.usuario }}{% if not forloop.last %}, {% endif %}
+      {% empty %}
+        —
+      {% endfor %}
+    </dd>
+  </dl>
+
+  {% if causa.notas %}
+    <h2 class="h5">Notas</h2>
+    <p>{{ causa.notas|linebreaksbr }}</p>
+  {% endif %}
+
+  <h2 class="h5 mt-4">Contactos de la causa</h2>
+  {% partialdef contactos inline %}
+    <div id="contactos-causa">
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead>
+            <tr>
+              <th scope="col">Contacto</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Rol</th>
+              <th scope="col" class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for vinculo in vinculos %}
+              <tr>
+                <td><a href="{% url 'contactos:detalle' vinculo.contacto.pk %}">{{ vinculo.contacto.nombre }}</a></td>
+                <td>{{ vinculo.contacto.get_tipo_display }}</td>
+                <td>{{ vinculo.rol }}</td>
+                <td class="text-end">
+                  <button class="btn btn-sm btn-outline-danger"
+                          hx-post="{% url 'core:causa_contacto_quitar' causa.pk vinculo.pk %}"
+                          hx-target="#contactos-causa"
+                          hx-swap="outerHTML">Quitar</button>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="4">Sin contactos vinculados.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <form class="row g-2 align-items-end"
+            hx-post="{% url 'core:causa_contacto_agregar' causa.pk %}"
+            hx-target="#contactos-causa"
+            hx-swap="outerHTML">
+        {% csrf_token %}
+        <div class="col-sm-5">{{ form_contacto.contacto|as_crispy_field }}</div>
+        <div class="col-sm-4">{{ form_contacto.rol|as_crispy_field }}</div>
+        <div class="col-sm-3">
+          <button class="btn btn-outline-primary w-100" type="submit">Vincular</button>
+        </div>
+      </form>
+    </div>
+  {% endpartialdef %}
+{% endblock content %}
