@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from crispy_forms.helper import FormHelper
 from django import forms
 from django.forms import inlineformset_factory
+
+from foros.core.forms import FormularioBase
 
 from .constants import TipoContacto
 from .models import Contacto
@@ -14,16 +15,6 @@ from .models import Domicilio
 from .models import Matricula
 from .models import MedioContacto
 from .models import Secretaria
-
-
-class FormularioBase(forms.ModelForm):
-    """ModelForm con crispy sin etiqueta ``<form>`` propia."""
-
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        self.helper = FormHelper()
-        self.helper.form_tag = False
-        self.helper.label_class = "form-label"
 
 
 class ContactoForm(FormularioBase):

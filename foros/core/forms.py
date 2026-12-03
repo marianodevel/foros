@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from typing import cast
 
+from crispy_forms.helper import FormHelper
 from django import forms
 
 from foros.contactos.constants import TipoContacto
-from foros.contactos.forms import FormularioBase
 from foros.contactos.models import Contacto
 
 from .constants import EstadoCausa
@@ -13,6 +13,16 @@ from .models import Causa
 from .models import CausaContacto
 from .models import CuentaExterna
 from .models import SistemaExterno
+
+
+class FormularioBase(forms.ModelForm):
+    """ModelForm con crispy sin etiqueta ``<form>`` propia."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.helper = FormHelper()
+        self.helper.form_tag = False
+        self.helper.label_class = "form-label"
 
 
 class CausaForm(FormularioBase):
