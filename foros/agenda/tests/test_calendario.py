@@ -1,0 +1,178 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+import pytest
+from django.contrib.auth.models import AnonymousUser
+from django.urls import reverse
+from django.utils import timezone
+
+from foros.agenda.calendario import construir_mes
+from foros.agenda.calendario import mes_desde
+from foros.agenda.models import Cita
+from foros.agenda.models import Evento
+from foros.core.constants import TipoCausa
+from foros.core.models import Causa
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def causa() -> Causa:
+    return Causa.objects.create(tipo=TipoCausa.JUDICIAL, numero="1/2026")
+
+
+def _local(anio: int, mes: int, dia: int, hora: int = 10) -> datetime:
+    return datetime(
+        anio,
+        mes,
+        dia,
+        hora,
+        0,
+        tzinfo=timezone.get_current_timezone(),
+    )
+
+
+def test_mes_desde_parsea_y_cae_en_el_mes_actual() -> None:
+    assert mes_desde("2026-12") == (2026, 12)
+    assert mes_desde("cualquier cosa") == (
+        timezone.localdate().year,
+        timezone.localdate().month,
+    )
+
+
+def test_calendario_cuenta_eventos_y_citas_del_mes(user, causa: Causa) -> None:
+    Evento.objects.create(causa=causa, titulo="Audiencia", inicio=_local(2026, 12, 10))
+    Cita.objects.create(titulo="Reunión", inicio=_local(2026, 12, 10, hora=15))
+
+    mes = construir_mes(2026, 12, user)
+    celdas = {
+        celda["fecha"].isoformat(): celda
+        for semana in mes["semanas"]
+        for celda in semana
+    }
+
+    assert celdas["2026-12-10"]["cantidad"] == 2  # noqa: PLR2004
+    assert celdas["2026-12-10"]["titulos"] == ["Audiencia", "Reunión"]
+
+
+def test_calendario_respeta_la_fecha_local(user, causa: Causa) -> None:
+    Evento.objects.create(
+        causa=causa,
+        titulo="Tarde",
+        inicio=_local(2026, 12, 2, hora=23),
+    )
+
+    mes = construir_mes(2026, 12, user)
+    celdas = {
+        celda["fecha"].isoformat(): celda
+        for semana in mes["semanas"]
+        for celda in semana
+    }
+
+    assert celdas["2026-12-02"]["cantidad"] == 1
+    assert celdas["2026-12-03"]["cantidad"] == 0
+
+
+def test_bordes_de_mes_y_navegacion(user, causa: Causa) -> None:
+    Evento.objects.create(causa=causa, titulo="Primero", inicio=_local(2026, 12, 1))
+    Evento.objects.create(causa=causa, titulo="Enero", inicio=_local(2027, 1, 1))
+
+    diciembre = construir_mes(2026, 12, user)
+    enero = construir_mes(2027, 1, user)
+
+    assert diciembre["anterior"] == "2026-11"
+    assert diciembre["siguiente"] == "2027-01"
+    assert enero["anterior"] == "2026-12"
+    assert any(
+        celda["cantidad"] == 1 and celda["fecha"].isoformat() == "2026-12-01"
+        for semana in diciembre["semanas"]
+        for celda in semana
+    )
+    assert any(
+        celda["cantidad"] == 1 and celda["fecha"].isoformat() == "2027-01-01"
+        for semana in enero["semanas"]
+        for celda in semana
+    )
+
+
+def test_calendario_anonimo_no_cuenta_actividades(causa: Causa) -> None:
+    Evento.objects.create(causa=causa, titulo="Audiencia", inicio=_local(2026, 12, 10))
+
+    mes = construir_mes(2026, 12, AnonymousUser())
+    celdas = {
+        celda["fecha"].isoformat(): celda
+        for semana in mes["semanas"]
+        for celda in semana
+    }
+
+    assert celdas["2026-12-10"]["cantidad"] == 0
+
+
+def test_dashboard_muestra_el_mes_pedido(client, user, causa: Causa) -> None:
+    Evento.objects.create(
+        causa=causa,
+        titulo="Audiencia",
+        inicio=_local(2026, 12, 10),
+    )
+    client.force_login(user)
+
+    respuesta = client.get(reverse("dashboard"), {"mes": "2026-12"})
+
+    contenido = respuesta.content.decode()
+    assert 'data-fecha="2026-12-10"' in contenido
+    assert "2026-11" in contenido
+    assert "2027-01" in contenido
+
+
+def test_calendario_htmx_devuelve_solo_el_widget(client, user) -> None:
+    client.force_login(user)
+
+    respuesta = client.get(
+        reverse("agenda:calendario"),
+        {"mes": "2026-12"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    contenido = respuesta.content.decode()
+    assert 'id="calendario"' in contenido
+    assert "<html" not in contenido
+
+
+def test_el_numero_del_calendario_coincide_con_la_lista_del_dia(
+    client,
+    user,
+    causa: Causa,
+) -> None:
+    Evento.objects.create(
+        causa=causa,
+        titulo="Audiencia",
+        inicio=_local(2026, 12, 10),
+    )
+    Cita.objects.create(
+        titulo="Cancelada",
+        inicio=_local(2026, 12, 10, hora=15),
+        estado="cancelado",
+    )
+    client.force_login(user)
+
+    respuesta = client.get(
+        reverse("agenda:lista"),
+        {"desde": "2026-12-10", "hasta": "2026-12-10"},
+    )
+
+    contenido = respuesta.content.decode()
+    assert "Audiencia" in contenido
+    assert "Cancelada" in contenido
+
+    mes = construir_mes(2026, 12, user)
+    celdas = {
+        celda["fecha"].isoformat(): celda
+        for semana in mes["semanas"]
+        for celda in semana
+    }
+    assert celdas["2026-12-10"]["cantidad"] == 2  # noqa: PLR2004
+
+    tablero = client.get(reverse("dashboard"), {"mes": "2026-12"})
+    assert 'data-fecha="2026-12-10"' in tablero.content.decode()
+    assert 'data-cantidad="2"' in tablero.content.decode()

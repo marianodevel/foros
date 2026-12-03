@@ -1,0 +1,13 @@
+{% extends "base_app.html" %}
+
+{% block title %}Eliminar contacto{% endblock title %}
+
+{% block content %}
+  <h1 class="h3 mb-3">Eliminar contacto</h1>
+  <p>¿Confirmás que querés eliminar <strong>{{ objeto.nombre }}</strong>? Esta acción no se puede deshacer.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button class="btn btn-danger" type="submit">Eliminar</button>
+    <a class="btn btn-outline-secondary" href="{{ cancelar }}">Cancelar</a>
+  </form>
+{% endblock content %}

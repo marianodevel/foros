@@ -88,6 +88,9 @@ THIRD_PARTY_APPS = [
 
 LOCAL_APPS = [
     "foros.users",
+    "foros.contactos.apps.ContactosConfig",
+    "foros.core.apps.CoreConfig",
+    "foros.agenda.apps.AgendaConfig",
     "foros.siped.apps.SipedConfig",
     # Your stuff: custom apps go here
 ]
@@ -355,6 +358,8 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.TokenAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 50,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 

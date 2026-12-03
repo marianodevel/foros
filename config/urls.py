@@ -20,6 +20,9 @@ urlpatterns = [
         name="about",
     ),
     path("dashboard/", dashboard_view, name="dashboard"),
+    path("agenda/", include("foros.agenda.urls", namespace="agenda")),
+    path("", include("foros.core.urls", namespace="core")),
+    path("contactos/", include("foros.contactos.urls", namespace="contactos")),
     path("siped/", include("foros.siped.urls", namespace="siped")),
     # Django Admin, use {% url 'admin:index' %}
     path(settings.ADMIN_URL, admin.site.urls),
