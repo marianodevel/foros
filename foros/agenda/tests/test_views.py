@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from datetime import timedelta
 
 import pytest
@@ -380,3 +381,69 @@ def test_limpiar_fechas_conserva_los_demas_filtros(
     assert 'id="quitar-fechas"' in contenido
     assert "tipo=eventos" in contenido
     assert "q=Audi" in contenido
+
+
+def _actividad_todo_el_dia(anio: int, mes: int) -> tuple:
+    inicio = datetime(anio, mes, 10, 0, 0, tzinfo=timezone.get_current_timezone())
+    fin = datetime(anio, mes, 11, 0, 0, tzinfo=timezone.get_current_timezone())
+    return inicio, fin
+
+
+def test_evento_todo_el_dia_no_muestra_hora(client, user, causa: Causa) -> None:
+    inicio, fin = _actividad_todo_el_dia(2026, 12)
+    evento = Evento.objects.create(
+        causa=causa,
+        titulo="Feriado",
+        inicio=inicio,
+        fin=fin,
+        todo_el_dia=True,
+    )
+    client.force_login(user)
+
+    contenido = client.get(
+        reverse("agenda:evento_detalle", args=[evento.pk]),
+    ).content.decode()
+
+    assert "10 de diciembre de 2026" in contenido
+    assert "00:00" not in contenido
+
+
+def test_cita_todo_el_dia_no_muestra_hora(client, user) -> None:
+    inicio, fin = _actividad_todo_el_dia(2026, 12)
+    cita = Cita.objects.create(
+        titulo="Trámite",
+        inicio=inicio,
+        fin=fin,
+        todo_el_dia=True,
+    )
+    client.force_login(user)
+
+    contenido = client.get(
+        reverse("agenda:cita_detalle", args=[cita.pk]),
+    ).content.decode()
+
+    assert "10 de diciembre de 2026" in contenido
+    assert "00:00" not in contenido
+
+
+def test_causa_no_muestra_hora_en_evento_de_todo_el_dia(
+    client,
+    user,
+    causa: Causa,
+) -> None:
+    inicio, fin = _actividad_todo_el_dia(2026, 12)
+    Evento.objects.create(
+        causa=causa,
+        titulo="Feriado",
+        inicio=inicio,
+        fin=fin,
+        todo_el_dia=True,
+    )
+    client.force_login(user)
+
+    contenido = client.get(
+        reverse("core:causa_detalle", args=[causa.pk]),
+    ).content.decode()
+
+    assert "10/12/2026" in contenido
+    assert "00:00" not in contenido

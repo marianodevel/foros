@@ -125,7 +125,13 @@
       <tbody>
         {% for evento in eventos %}
           <tr>
-            <td>{{ evento.inicio|date:"j/m/Y H:i" }}</td>
+            <td>
+              {% if evento.todo_el_dia %}
+                {{ evento.inicio|date:"j/m/Y" }}
+              {% else %}
+                {{ evento.inicio|date:"j/m/Y H:i" }}
+              {% endif %}
+            </td>
             <td><a href="{% url 'agenda:evento_detalle' evento.pk %}">{{ evento.titulo }}</a></td>
             <td>{{ evento.get_tipo_display }}</td>
             <td>{{ evento.get_estado_display }}</td>
