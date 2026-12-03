@@ -336,3 +336,47 @@ def test_fecha_invalida_no_rompe_la_lista(client, user, causa: Causa) -> None:
     contenido = respuesta.content.decode()
     assert respuesta.status_code == 200  # noqa: PLR2004
     assert "Audiencia" in contenido
+
+
+def test_dia_del_calendario_precarga_las_fechas(client, user, causa: Causa) -> None:
+    objetivo = _en_dias(3)
+    Evento.objects.create(causa=causa, titulo="Ese día", inicio=objetivo)
+    client.force_login(user)
+    fecha = timezone.localtime(objetivo).date().isoformat()
+
+    respuesta = client.get(
+        reverse("agenda:lista"),
+        {"desde": fecha, "hasta": fecha},
+    )
+
+    contenido = respuesta.content.decode()
+    assert 'name="desde"' in contenido
+    assert f'value="{fecha}"' in contenido
+    assert 'name="hasta"' in contenido
+    # Las fechas mandan sobre el rango: el select no puede decir "Pendientes".
+    assert '<option value="todas" selected' in contenido
+    assert "Limpiar fechas" in contenido
+
+
+def test_limpiar_fechas_conserva_los_demas_filtros(
+    client,
+    user,
+    causa: Causa,
+) -> None:
+    client.force_login(user)
+    fecha = timezone.localdate().isoformat()
+
+    respuesta = client.get(
+        reverse("agenda:lista"),
+        {
+            "desde": fecha,
+            "hasta": fecha,
+            "tipo": "eventos",
+            "q": "Audi",
+        },
+    )
+
+    contenido = respuesta.content.decode()
+    assert 'id="quitar-fechas"' in contenido
+    assert "tipo=eventos" in contenido
+    assert "q=Audi" in contenido

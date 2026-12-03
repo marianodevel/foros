@@ -57,6 +57,22 @@
       <label class="visually-hidden" for="q">Buscar</label>
       <input class="form-control" type="search" id="q" name="q" value="{{ q }}" placeholder="Buscar" />
     </div>
+    <div class="col-sm-3">
+      <label class="form-label small mb-1" for="desde">Desde</label>
+      <input class="form-control" type="date" id="desde" name="desde"
+             value="{{ desde|date:'Y-m-d' }}" />
+    </div>
+    <div class="col-sm-3">
+      <label class="form-label small mb-1" for="hasta">Hasta</label>
+      <input class="form-control" type="date" id="hasta" name="hasta"
+             value="{{ hasta|date:'Y-m-d' }}" />
+    </div>
+    <div class="col-sm-3 d-flex align-items-end">
+      {% if desde or hasta %}
+        <a id="quitar-fechas" class="btn btn-link px-0"
+           href="{% querystring desde=None hasta=None %}">Limpiar fechas</a>
+      {% endif %}
+    </div>
     <div class="col-12">
       <button class="btn btn-outline-secondary" type="submit">Filtrar</button>
     </div>
