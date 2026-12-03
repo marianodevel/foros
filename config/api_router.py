@@ -2,6 +2,8 @@ from django.conf import settings
 from rest_framework.routers import DefaultRouter
 from rest_framework.routers import SimpleRouter
 
+from foros.agenda.api.views import CitaViewSet
+from foros.agenda.api.views import EventoViewSet
 from foros.contactos.api.views import ContactoViewSet
 from foros.core.api.views import CausaContactoViewSet
 from foros.core.api.views import CausaViewSet
@@ -19,6 +21,8 @@ router.register("causa-contactos", CausaContactoViewSet, basename="causa-contact
 router.register("roles-contacto", RolContactoViewSet, basename="rol-contacto")
 router.register("sistemas-externos", SistemaExternoViewSet, basename="sistema-externo")
 router.register("cuentas-externas", CuentaExternaViewSet, basename="cuenta-externa")
+router.register("eventos", EventoViewSet, basename="evento")
+router.register("citas", CitaViewSet, basename="cita")
 
 
 app_name = "api"
