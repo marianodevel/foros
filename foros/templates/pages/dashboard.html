@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}" />
 {% endblock css %}
 
+{% block htmx %}{% include "_htmx.html" %}{% endblock htmx %}
+
 {% block content %}
   <div class="py-4 px-2 dashboard-wrapper">
     {# Encabezado #}

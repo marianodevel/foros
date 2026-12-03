@@ -1,9 +1,3 @@
 {% extends "base.html" %}
 
-{% block htmx %}
-  <script defer
-          src="https://unpkg.com/htmx.org@1.9.10"
-          integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC"
-          crossorigin="anonymous"
-          referrerpolicy="no-referrer"></script>
-{% endblock htmx %}
+{% block htmx %}{% include "_htmx.html" %}{% endblock htmx %}

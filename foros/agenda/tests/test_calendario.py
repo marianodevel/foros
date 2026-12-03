@@ -176,3 +176,19 @@ def test_el_numero_del_calendario_coincide_con_la_lista_del_dia(
     tablero = client.get(reverse("dashboard"), {"mes": "2026-12"})
     assert 'data-fecha="2026-12-10"' in tablero.content.decode()
     assert 'data-cantidad="2"' in tablero.content.decode()
+
+
+def test_dashboard_carga_htmx(client, user) -> None:
+    client.force_login(user)
+
+    contenido = client.get(reverse("dashboard")).content.decode()
+
+    assert "htmx.org@1.9.10" in contenido
+
+
+def test_paginas_de_la_app_cargan_htmx(client, user) -> None:
+    client.force_login(user)
+
+    contenido = client.get(reverse("agenda:lista")).content.decode()
+
+    assert "htmx.org@1.9.10" in contenido
