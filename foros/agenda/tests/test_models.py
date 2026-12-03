@@ -71,7 +71,9 @@ def test_cita_puede_mencionar_un_contacto() -> None:
 def test_orden_por_inicio(causa: Causa) -> None:
     ahora = timezone.now()
     Evento.objects.create(
-        causa=causa, titulo="Después", inicio=ahora + timedelta(days=1),
+        causa=causa,
+        titulo="Después",
+        inicio=ahora + timedelta(days=1),
     )
     Evento.objects.create(causa=causa, titulo="Antes", inicio=ahora)
 

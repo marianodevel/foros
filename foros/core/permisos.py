@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from foros.agenda.models import Cita
+from foros.agenda.models import Evento
 from foros.contactos.models import Contacto
 
 from .models import Causa
@@ -34,6 +36,18 @@ def contactos_visibles(usuario: User | AnonymousUser):
     if not usuario.is_authenticated:
         return Contacto.objects.none()
     return Contacto.objects.all()
+
+
+def eventos_visibles(usuario: User | AnonymousUser):
+    if not usuario.is_authenticated:
+        return Evento.objects.none()
+    return Evento.objects.all()
+
+
+def citas_visibles(usuario: User | AnonymousUser):
+    if not usuario.is_authenticated:
+        return Cita.objects.none()
+    return Cita.objects.all()
 
 
 def puede_administrar_usuarios(usuario: User | AnonymousUser) -> bool:
