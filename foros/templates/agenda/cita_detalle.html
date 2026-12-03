@@ -1,0 +1,44 @@
+{% extends "base_app.html" %}
+
+{% block title %}{{ cita.titulo }}{% endblock title %}
+
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">{{ cita.titulo }}</h1>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary"
+         href="{% url 'agenda:cita_editar' cita.pk %}">Editar</a>
+      <a class="btn btn-outline-danger"
+         href="{% url 'agenda:cita_eliminar' cita.pk %}">Eliminar</a>
+    </div>
+  </div>
+
+  <dl class="row">
+    <dt class="col-sm-3">Inicio</dt>
+    <dd class="col-sm-9">
+      {% if cita.todo_el_dia %}
+        {{ cita.inicio|date:"l j \d\e F \d\e Y" }} (todo el día)
+      {% else %}
+        {{ cita.inicio|date:"l j \d\e F \d\e Y, H:i" }}
+      {% endif %}
+    </dd>
+    <dt class="col-sm-3">Fin</dt>
+    <dd class="col-sm-9">{{ cita.fin|date:"l j \d\e F \d\e Y, H:i"|default:"—" }}</dd>
+    <dt class="col-sm-3">Lugar</dt>
+    <dd class="col-sm-9">{{ cita.lugar|default:"—" }}</dd>
+    <dt class="col-sm-3">Contacto</dt>
+    <dd class="col-sm-9">
+      {% if cita.contacto %}
+        <a href="{% url 'contactos:detalle' cita.contacto.pk %}">{{ cita.contacto }}</a>
+      {% else %}
+        —
+      {% endif %}
+    </dd>
+    <dt class="col-sm-3">Estado</dt>
+    <dd class="col-sm-9">{{ cita.get_estado_display }}</dd>
+    <dt class="col-sm-3">Notas</dt>
+    <dd class="col-sm-9">{{ cita.notas|default:"—"|linebreaksbr }}</dd>
+  </dl>
+
+  <a class="btn btn-outline-secondary" href="{% url 'agenda:lista' %}">Volver a la agenda</a>
+{% endblock content %}

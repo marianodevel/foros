@@ -3,17 +3,26 @@ from __future__ import annotations
 from datetime import timedelta
 from itertools import chain
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.shortcuts import get_object_or_404
+from django.shortcuts import redirect
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
+from foros.core.models import Causa
 from foros.core.permisos import causas_visibles
 from foros.core.permisos import citas_visibles
 from foros.core.permisos import eventos_visibles
 
 from .constants import EstadoActividad
+from .forms import CitaForm
+from .forms import EventoForm
+from .models import Cita
+from .models import Evento
 
 POR_PAGINA = 20
 
@@ -96,3 +105,109 @@ def agenda_lista(request):
     if request.headers.get("HX-Request"):
         return render(request, "agenda/lista.html#tabla", contexto)
     return render(request, "agenda/lista.html", contexto)
+
+
+@login_required
+def evento_detalle(request, pk: int):
+    evento = get_object_or_404(
+        eventos_visibles(request.user).select_related("causa"),
+        pk=pk,
+    )
+    return render(request, "agenda/evento_detalle.html", {"evento": evento})
+
+
+@login_required
+def evento_formulario(request, pk: int | None = None):
+    evento = get_object_or_404(Evento, pk=pk) if pk else None
+    initial = {}
+    if evento is None:
+        causa_id = request.GET.get("causa", "")
+        if causa_id.isdigit() and Causa.objects.filter(pk=causa_id).exists():
+            initial["causa"] = int(causa_id)
+
+    form = EventoForm(request.POST or None, instance=evento, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        evento = form.save(commit=False)
+        evento.actualizado_por = request.user
+        if evento.pk is None:
+            evento.creado_por = request.user
+        evento.save()
+        messages.success(request, "Evento guardado.")
+        return redirect("agenda:evento_detalle", pk=evento.pk)
+
+    contexto = {
+        "form": form,
+        "titulo": "Editar evento" if evento else "Nuevo evento",
+        "cancelar": reverse("agenda:evento_detalle", args=[evento.pk])
+        if evento
+        else reverse("agenda:lista"),
+    }
+    return render(request, "agenda/formulario.html", contexto)
+
+
+@login_required
+def evento_eliminar(request, pk: int):
+    evento = get_object_or_404(eventos_visibles(request.user), pk=pk)
+    if request.method == "POST":
+        evento.delete()
+        messages.success(request, "Evento eliminado.")
+        return redirect("agenda:lista")
+    return render(
+        request,
+        "agenda/confirmar_eliminar.html",
+        {
+            "objeto": evento,
+            "titulo": "Eliminar evento",
+            "cancelar": reverse("agenda:evento_detalle", args=[evento.pk]),
+        },
+    )
+
+
+@login_required
+def cita_detalle(request, pk: int):
+    cita = get_object_or_404(
+        citas_visibles(request.user).select_related("contacto"),
+        pk=pk,
+    )
+    return render(request, "agenda/cita_detalle.html", {"cita": cita})
+
+
+@login_required
+def cita_formulario(request, pk: int | None = None):
+    cita = get_object_or_404(Cita, pk=pk) if pk else None
+    form = CitaForm(request.POST or None, instance=cita)
+    if request.method == "POST" and form.is_valid():
+        cita = form.save(commit=False)
+        cita.actualizado_por = request.user
+        if cita.pk is None:
+            cita.creado_por = request.user
+        cita.save()
+        messages.success(request, "Cita guardada.")
+        return redirect("agenda:cita_detalle", pk=cita.pk)
+
+    contexto = {
+        "form": form,
+        "titulo": "Editar cita" if cita else "Nueva cita",
+        "cancelar": reverse("agenda:cita_detalle", args=[cita.pk])
+        if cita
+        else reverse("agenda:lista"),
+    }
+    return render(request, "agenda/formulario.html", contexto)
+
+
+@login_required
+def cita_eliminar(request, pk: int):
+    cita = get_object_or_404(citas_visibles(request.user), pk=pk)
+    if request.method == "POST":
+        cita.delete()
+        messages.success(request, "Cita eliminada.")
+        return redirect("agenda:lista")
+    return render(
+        request,
+        "agenda/confirmar_eliminar.html",
+        {
+            "objeto": cita,
+            "titulo": "Eliminar cita",
+            "cancelar": reverse("agenda:cita_detalle", args=[cita.pk]),
+        },
+    )
