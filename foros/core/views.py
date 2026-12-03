@@ -84,6 +84,7 @@ def causa_detalle(request, pk: int):
     )
     contexto = _contexto_contactos(causa)
     contexto["usuarios"] = causa.usuarios.select_related("usuario")
+    contexto["eventos"] = causa.eventos.order_by("inicio")
     return render(request, "core/causa_detalle.html", contexto)
 
 

@@ -274,3 +274,18 @@ def test_detalle_de_cita_muestra_el_contacto(client, user) -> None:
     respuesta = client.get(reverse("agenda:cita_detalle", args=[cita.pk]))
 
     assert "Pérez, Juan" in respuesta.content.decode()
+
+
+def test_detalle_de_causa_lista_sus_eventos(client, user, causa: Causa) -> None:
+    Evento.objects.create(
+        causa=causa,
+        titulo="Audiencia inicial",
+        inicio=_en_dias(1),
+    )
+    client.force_login(user)
+
+    respuesta = client.get(reverse("core:causa_detalle", args=[causa.pk]))
+
+    contenido = respuesta.content.decode()
+    assert "Audiencia inicial" in contenido
+    assert f"{reverse('agenda:evento_crear')}?causa={causa.pk}" in contenido

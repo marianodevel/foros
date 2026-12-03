@@ -106,4 +106,36 @@
       </form>
     </div>
   {% endpartialdef %}
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4">
+    <h2 class="h5 mb-0">Eventos</h2>
+    <a class="btn btn-outline-primary"
+       href="{% url 'agenda:evento_crear' %}?causa={{ causa.pk }}">Nuevo evento</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead>
+        <tr>
+          <th scope="col">Inicio</th>
+          <th scope="col">Evento</th>
+          <th scope="col">Tipo</th>
+          <th scope="col">Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for evento in eventos %}
+          <tr>
+            <td>{{ evento.inicio|date:"j/m/Y H:i" }}</td>
+            <td><a href="{% url 'agenda:evento_detalle' evento.pk %}">{{ evento.titulo }}</a></td>
+            <td>{{ evento.get_tipo_display }}</td>
+            <td>{{ evento.get_estado_display }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="4">Sin eventos cargados.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 {% endblock content %}
