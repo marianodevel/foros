@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 import pytest
+from django.contrib.auth.models import AnonymousUser
 from django.urls import reverse
 from django.utils import timezone
 
@@ -40,11 +41,11 @@ def test_mes_desde_parsea_y_cae_en_el_mes_actual() -> None:
     )
 
 
-def test_calendario_cuenta_eventos_y_citas_del_mes(causa: Causa) -> None:
+def test_calendario_cuenta_eventos_y_citas_del_mes(user, causa: Causa) -> None:
     Evento.objects.create(causa=causa, titulo="Audiencia", inicio=_local(2026, 12, 10))
     Cita.objects.create(titulo="Reunión", inicio=_local(2026, 12, 10, hora=15))
 
-    mes = construir_mes(2026, 12)
+    mes = construir_mes(2026, 12, user)
     celdas = {
         celda["fecha"].isoformat(): celda
         for semana in mes["semanas"]
@@ -55,14 +56,14 @@ def test_calendario_cuenta_eventos_y_citas_del_mes(causa: Causa) -> None:
     assert celdas["2026-12-10"]["titulos"] == ["Audiencia", "Reunión"]
 
 
-def test_calendario_respeta_la_fecha_local(causa: Causa) -> None:
+def test_calendario_respeta_la_fecha_local(user, causa: Causa) -> None:
     Evento.objects.create(
         causa=causa,
         titulo="Tarde",
         inicio=_local(2026, 12, 2, hora=23),
     )
 
-    mes = construir_mes(2026, 12)
+    mes = construir_mes(2026, 12, user)
     celdas = {
         celda["fecha"].isoformat(): celda
         for semana in mes["semanas"]
@@ -73,12 +74,12 @@ def test_calendario_respeta_la_fecha_local(causa: Causa) -> None:
     assert celdas["2026-12-03"]["cantidad"] == 0
 
 
-def test_bordes_de_mes_y_navegacion(causa: Causa) -> None:
+def test_bordes_de_mes_y_navegacion(user, causa: Causa) -> None:
     Evento.objects.create(causa=causa, titulo="Primero", inicio=_local(2026, 12, 1))
     Evento.objects.create(causa=causa, titulo="Enero", inicio=_local(2027, 1, 1))
 
-    diciembre = construir_mes(2026, 12)
-    enero = construir_mes(2027, 1)
+    diciembre = construir_mes(2026, 12, user)
+    enero = construir_mes(2027, 1, user)
 
     assert diciembre["anterior"] == "2026-11"
     assert diciembre["siguiente"] == "2027-01"
@@ -93,6 +94,19 @@ def test_bordes_de_mes_y_navegacion(causa: Causa) -> None:
         for semana in enero["semanas"]
         for celda in semana
     )
+
+
+def test_calendario_anonimo_no_cuenta_actividades(causa: Causa) -> None:
+    Evento.objects.create(causa=causa, titulo="Audiencia", inicio=_local(2026, 12, 10))
+
+    mes = construir_mes(2026, 12, AnonymousUser())
+    celdas = {
+        celda["fecha"].isoformat(): celda
+        for semana in mes["semanas"]
+        for celda in semana
+    }
+
+    assert celdas["2026-12-10"]["cantidad"] == 0
 
 
 def test_dashboard_muestra_el_mes_pedido(client, user, causa: Causa) -> None:
@@ -150,3 +164,15 @@ def test_el_numero_del_calendario_coincide_con_la_lista_del_dia(
     contenido = respuesta.content.decode()
     assert "Audiencia" in contenido
     assert "Cancelada" in contenido
+
+    mes = construir_mes(2026, 12, user)
+    celdas = {
+        celda["fecha"].isoformat(): celda
+        for semana in mes["semanas"]
+        for celda in semana
+    }
+    assert celdas["2026-12-10"]["cantidad"] == 2  # noqa: PLR2004
+
+    tablero = client.get(reverse("dashboard"), {"mes": "2026-12"})
+    assert 'data-fecha="2026-12-10"' in tablero.content.decode()
+    assert 'data-cantidad="2"' in tablero.content.decode()

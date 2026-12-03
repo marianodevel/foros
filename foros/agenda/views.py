@@ -11,9 +11,7 @@ from django.shortcuts import redirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.dateparse import parse_date
 
-from foros.core.models import Causa
 from foros.core.permisos import causas_visibles
 from foros.core.permisos import citas_visibles
 from foros.core.permisos import eventos_visibles
@@ -21,10 +19,9 @@ from foros.core.permisos import eventos_visibles
 from .calendario import construir_mes
 from .calendario import mes_desde
 from .constants import EstadoActividad
+from .fechas import parsear_fecha
 from .forms import CitaForm
 from .forms import EventoForm
-from .models import Cita
-from .models import Evento
 
 POR_PAGINA = 20
 
@@ -67,14 +64,16 @@ def agenda_lista(request):
     estado = request.GET.get("estado", "").strip()
     causa_id = request.GET.get("causa", "").strip()
     busqueda = request.GET.get("q", "").strip()
-    desde = parse_date(request.GET.get("desde", ""))
-    hasta = parse_date(request.GET.get("hasta", ""))
+    desde = parsear_fecha(request.GET.get("desde", ""))
+    hasta = parsear_fecha(request.GET.get("hasta", ""))
 
     eventos = eventos_visibles(request.user).select_related("causa")
     citas = citas_visibles(request.user).select_related("contacto")
 
-    eventos = _filtrar_por_rango(eventos, rango, desde, hasta)
-    citas = _filtrar_por_rango(citas, rango, desde, hasta)
+    # El filtro de estado explícito manda: no se suma al pendiente implícito.
+    rango_efectivo = "todas" if estado and rango == "pendientes" else rango
+    eventos = _filtrar_por_rango(eventos, rango_efectivo, desde, hasta)
+    citas = _filtrar_por_rango(citas, rango_efectivo, desde, hasta)
 
     if estado:
         eventos = eventos.filter(estado=estado)
@@ -120,11 +119,14 @@ def evento_detalle(request, pk: int):
 
 @login_required
 def evento_formulario(request, pk: int | None = None):
-    evento = get_object_or_404(Evento, pk=pk) if pk else None
+    evento = get_object_or_404(eventos_visibles(request.user), pk=pk) if pk else None
     initial = {}
     if evento is None:
         causa_id = request.GET.get("causa", "")
-        if causa_id.isdigit() and Causa.objects.filter(pk=causa_id).exists():
+        if (
+            causa_id.isdigit()
+            and causas_visibles(request.user).filter(pk=causa_id).exists()
+        ):
             initial["causa"] = int(causa_id)
 
     form = EventoForm(request.POST or None, instance=evento, initial=initial)
@@ -176,7 +178,7 @@ def cita_detalle(request, pk: int):
 
 @login_required
 def cita_formulario(request, pk: int | None = None):
-    cita = get_object_or_404(Cita, pk=pk) if pk else None
+    cita = get_object_or_404(citas_visibles(request.user), pk=pk) if pk else None
     form = CitaForm(request.POST or None, instance=cita)
     if request.method == "POST" and form.is_valid():
         cita = form.save(commit=False)
@@ -221,5 +223,5 @@ def calendario(request):
     return render(
         request,
         "agenda/_calendario.html",
-        {"calendario": construir_mes(anio, mes)},
+        {"calendario": construir_mes(anio, mes, request.user)},
     )

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-from django.utils.dateparse import parse_date
 from rest_framework.viewsets import ModelViewSet
 
 from foros.agenda.constants import EstadoActividad
 from foros.agenda.constants import TipoEvento
+from foros.agenda.fechas import parsear_fecha
 from foros.core.permisos import citas_visibles
 from foros.core.permisos import eventos_visibles
 
@@ -21,10 +21,10 @@ def _filtrar_comun(queryset, params):
     if busqueda:
         queryset = queryset.filter(titulo__icontains=busqueda)
 
-    desde = parse_date(params.get("desde", ""))
+    desde = parsear_fecha(params.get("desde", ""))
     if desde:
         queryset = queryset.filter(inicio__date__gte=desde)
-    hasta = parse_date(params.get("hasta", ""))
+    hasta = parsear_fecha(params.get("hasta", ""))
     if hasta:
         queryset = queryset.filter(inicio__date__lte=hasta)
     return queryset

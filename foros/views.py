@@ -40,7 +40,7 @@ def dashboard_view(request):
         total_expedientes = 0
 
     context = {
-        "calendario": construir_mes(*mes_desde(request.GET.get("mes"))),
+        "calendario": construir_mes(*mes_desde(request.GET.get("mes")), request.user),
         "expedientes_recientes": expedientes_recientes,
         "total_expedientes": total_expedientes,
         "recordatorios": [],  # placeholder — app Recordatorios pendiente

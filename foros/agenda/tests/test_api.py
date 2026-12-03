@@ -123,3 +123,13 @@ def test_filtra_citas_por_contacto(api_client, user) -> None:
 
     resultados = respuesta.json()["results"]
     assert [r["titulo"] for r in resultados] == ["Con cliente"]
+
+
+def test_fecha_invalida_no_rompe_la_lista(api_client, user, causa: Causa) -> None:
+    Evento.objects.create(causa=causa, titulo="Uno", inicio="2026-12-02T10:00-03:00")
+    api_client.force_authenticate(user)
+
+    respuesta = api_client.get(reverse("api:evento-list"), {"desde": "2026-02-31"})
+
+    assert respuesta.status_code == 200  # noqa: PLR2004
+    assert [r["titulo"] for r in respuesta.json()["results"]] == ["Uno"]

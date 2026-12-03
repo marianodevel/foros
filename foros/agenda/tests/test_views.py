@@ -289,3 +289,50 @@ def test_detalle_de_causa_lista_sus_eventos(client, user, causa: Causa) -> None:
     contenido = respuesta.content.decode()
     assert "Audiencia inicial" in contenido
     assert f"{reverse('agenda:evento_crear')}?causa={causa.pk}" in contenido
+
+
+def test_filtra_por_estado_con_rango_por_defecto(client, user, causa: Causa) -> None:
+    Evento.objects.create(
+        causa=causa,
+        titulo="Tarea ya cumplida",
+        inicio=_en_dias(1),
+        estado=EstadoActividad.CUMPLIDO,
+    )
+    client.force_login(user)
+
+    respuesta = client.get(reverse("agenda:lista"), {"estado": "cumplido"})
+
+    assert "Tarea ya cumplida" in respuesta.content.decode()
+
+
+def test_no_se_edita_un_evento_fuera_de_los_visibles(
+    client,
+    user,
+    causa: Causa,
+    monkeypatch,
+) -> None:
+    evento = Evento.objects.create(
+        causa=causa,
+        titulo="Audiencia",
+        inicio=_en_dias(1),
+    )
+    client.force_login(user)
+    monkeypatch.setattr(
+        "foros.agenda.views.eventos_visibles",
+        lambda usuario: Evento.objects.none(),
+    )
+
+    respuesta = client.get(reverse("agenda:evento_editar", args=[evento.pk]))
+
+    assert respuesta.status_code == 404  # noqa: PLR2004
+
+
+def test_fecha_invalida_no_rompe_la_lista(client, user, causa: Causa) -> None:
+    Evento.objects.create(causa=causa, titulo="Audiencia", inicio=_en_dias(1))
+    client.force_login(user)
+
+    respuesta = client.get(reverse("agenda:lista"), {"desde": "2026-02-31"})
+
+    contenido = respuesta.content.decode()
+    assert respuesta.status_code == 200  # noqa: PLR2004
+    assert "Audiencia" in contenido

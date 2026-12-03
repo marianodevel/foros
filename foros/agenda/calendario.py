@@ -10,8 +10,8 @@ from datetime import timedelta
 from django.utils import timezone
 from django.utils.formats import date_format
 
-from .models import Cita
-from .models import Evento
+from foros.core.permisos import citas_visibles
+from foros.core.permisos import eventos_visibles
 
 
 def mes_desde(valor: str | None) -> tuple[int, int]:
@@ -32,13 +32,19 @@ def _titulos_por_dia(queryset) -> dict[date, list[tuple[datetime, str]]]:
     return por_dia
 
 
-def construir_mes(anio: int, mes: int) -> dict:
+def construir_mes(anio: int, mes: int, usuario) -> dict:
     """Mes calendario (lunes a domingo) con eventos y citas de cada día."""
     primer_dia = date(anio, mes, 1)
     ultimo_dia = date(anio, mes, calendar.monthrange(anio, mes)[1])
 
-    eventos = Evento.objects.filter(inicio__year=anio, inicio__month=mes)
-    citas = Cita.objects.filter(inicio__year=anio, inicio__month=mes)
+    eventos = eventos_visibles(usuario).filter(
+        inicio__year=anio,
+        inicio__month=mes,
+    )
+    citas = citas_visibles(usuario).filter(
+        inicio__year=anio,
+        inicio__month=mes,
+    )
     por_dia = _titulos_por_dia(eventos)
     for fecha, titulos in _titulos_por_dia(citas).items():
         por_dia.setdefault(fecha, []).extend(titulos)
