@@ -133,3 +133,64 @@ def test_fecha_invalida_no_rompe_la_lista(api_client, user, causa: Causa) -> Non
 
     assert respuesta.status_code == 200  # noqa: PLR2004
     assert [r["titulo"] for r in respuesta.json()["results"]] == ["Uno"]
+
+
+def test_actualizar_evento_registra_actualizado_por(
+    api_client,
+    user,
+    causa: Causa,
+) -> None:
+    evento = Evento.objects.create(
+        causa=causa,
+        titulo="Original",
+        inicio="2026-12-02T10:00-03:00",
+    )
+    api_client.force_authenticate(user)
+
+    respuesta = api_client.patch(
+        reverse("api:evento-detail", args=[evento.pk]),
+        {"titulo": "Corregido"},
+        format="json",
+    )
+
+    assert respuesta.status_code == 200  # noqa: PLR2004
+    evento.refresh_from_db()
+    assert evento.titulo == "Corregido"
+    assert evento.actualizado_por == user
+
+
+def test_eliminar_evento(api_client, user, causa: Causa) -> None:
+    evento = Evento.objects.create(
+        causa=causa,
+        titulo="Para borrar",
+        inicio="2026-12-02T10:00-03:00",
+    )
+    api_client.force_authenticate(user)
+
+    respuesta = api_client.delete(reverse("api:evento-detail", args=[evento.pk]))
+
+    assert respuesta.status_code == 204  # noqa: PLR2004
+    assert not Evento.objects.filter(pk=evento.pk).exists()
+
+
+def test_filtra_eventos_por_fechas_y_texto(api_client, user, causa: Causa) -> None:
+    Evento.objects.create(
+        causa=causa,
+        titulo="Audiencia inicial",
+        inicio="2026-12-02T10:00-03:00",
+    )
+    Evento.objects.create(
+        causa=causa,
+        titulo="Reunión de prueba",
+        inicio="2026-12-10T10:00-03:00",
+    )
+    api_client.force_authenticate(user)
+
+    por_fecha = api_client.get(
+        reverse("api:evento-list"),
+        {"desde": "2026-12-05", "hasta": "2026-12-15"},
+    )
+    por_texto = api_client.get(reverse("api:evento-list"), {"q": "audien"})
+
+    assert [r["titulo"] for r in por_fecha.json()["results"]] == ["Reunión de prueba"]
+    assert [r["titulo"] for r in por_texto.json()["results"]] == ["Audiencia inicial"]
