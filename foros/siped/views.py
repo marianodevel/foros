@@ -596,14 +596,16 @@ def iniciar_descarga_unico(request):
     if not _sesion_remota_valida(request):
         return _respuesta_sesion_expirada(request)
 
-    nro_expediente = request.POST.get("expediente_seleccionado")
     nombre_real = "sincronizacion_individual"
     usuario = request.session["siped_username"]
     nombre_fase = "fase_unico"
 
-    if not nro_expediente:
-        messages.warning(request, "Debe seleccionar un expediente.")
+    form = SincronizacionIndividualForm(request.POST, usuario=usuario)
+    if not form.is_valid():
+        messages.warning(request, "Debe seleccionar un expediente privado válido.")
         return render(request, "siped/_fragmento_mensajes.html")
+
+    nro_expediente = form.cleaned_data["expediente_seleccionado"].numero_expediente
 
     estado_actual = gestor_tareas.obtener_estado_tarea(
         gestor_tareas.obtener_id_tarea(usuario, nombre_real),

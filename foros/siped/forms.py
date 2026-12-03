@@ -1,5 +1,7 @@
 """Formularios y validadores para la aplicación SIPED."""
 
+from typing import override
+
 from django import forms
 from django.db.models import F
 
@@ -50,6 +52,42 @@ class LoginForm(forms.Form):
     )
 
 
+class ExpedienteSelectWidget(forms.Select):
+    """Select que incluye metadatos del expediente para búsqueda local."""
+
+    @override
+    def create_option(
+        self,
+        name,
+        value,
+        label,
+        selected,
+        index,
+        subindex=None,
+        attrs=None,
+    ):
+        option = super().create_option(
+            name,
+            value,
+            label,
+            selected,
+            index,
+            subindex=subindex,
+            attrs=attrs,
+        )
+        instancia = getattr(value, "instance", None)
+        if instancia is not None:
+            option["attrs"]["data-numero"] = instancia.numero_expediente
+            option["attrs"]["data-caratula"] = instancia.caratula or ""
+            option["attrs"]["data-dependencia"] = instancia.dependencia or ""
+            option["attrs"]["data-fecha"] = (
+                instancia.fecha_ult_mov.strftime("%d/%m/%Y")
+                if instancia.fecha_ult_mov
+                else ""
+            )
+        return option
+
+
 class SincronizacionIndividualForm(forms.Form):
     """Formulario para seleccionar un expediente privado
     y actualizar sus movimientos.
@@ -59,7 +97,7 @@ class SincronizacionIndividualForm(forms.Form):
         queryset=Expediente.objects.none(),
         to_field_name="numero_expediente",
         empty_label="Seleccione un expediente...",
-        widget=forms.Select(attrs={"class": "form-select", "required": True}),
+        widget=ExpedienteSelectWidget(attrs={"class": "form-select", "required": True}),
     )
 
     def __init__(self, *args, **kwargs):

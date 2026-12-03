@@ -326,3 +326,108 @@ class TestEstandaresWebModernos:
         assert respuesta.status_code == HTTPStatus.OK
         assert "htmx.org" not in contenido
         assert '<h2 class="card-title h5">' in contenido
+
+
+class TestBuscadorDescargaIndividual:
+    def test_tarjeta_descarga_pdf_renderiza_combobox_y_metadatos(
+        self,
+        cliente,
+    ) -> None:
+        Expediente.objects.create(
+            usuario_asignado="abogado",
+            numero_expediente="456/2024",
+            caratula="GARCIA C LOPEZ S/ DAÑOS",
+            dependencia="JUZGADO CIVIL 1",
+            fecha_ult_mov=date(2024, 5, 14),
+            origen="PRIVADO",
+        )
+
+        respuesta = cliente.get(reverse("siped:sincronizar"))
+        contenido = respuesta.content.decode()
+
+        assert respuesta.status_code == HTTPStatus.OK
+        assert 'data-buscador-expediente="id_expediente_seleccionado"' in contenido
+        assert 'id="buscar-expediente-pdf"' in contenido
+        assert 'for="buscar-expediente-pdf"' in contenido
+        assert 'role="combobox"' in contenido
+        assert 'role="listbox"' in contenido
+        assert 'data-numero="456/2024"' in contenido
+        assert 'data-caratula="GARCIA C LOPEZ S/ DAÑOS"' in contenido
+        assert 'data-dependencia="JUZGADO CIVIL 1"' in contenido
+        assert 'data-fecha="14/05/2024"' in contenido
+        assert "onclick=" not in contenido
+
+    def test_iniciar_descarga_unico_acepta_expediente_privado_del_usuario(
+        self,
+        cliente,
+        expediente,
+    ) -> None:
+        with (
+            patch("foros.siped.views._sesion_remota_valida", return_value=True),
+            patch(
+                "foros.siped.views.gestor_tareas.obtener_id_tarea",
+                return_value=None,
+            ),
+            patch(
+                "foros.siped.views.gestor_tareas.obtener_estado_tarea",
+                return_value={"estado": "IDLE", "resultado": ""},
+            ),
+            patch("foros.siped.views.gestor_tareas.registrar_tarea_iniciada") as reg,
+            patch(
+                "foros.siped.views.sincronizacion_individual_task.delay",
+            ) as tarea_delay,
+        ):
+            tarea_delay.return_value.id = "tarea-123"
+            respuesta = cliente.post(
+                reverse("siped:iniciar_descarga_unico"),
+                {"expediente_seleccionado": expediente.numero_expediente},
+            )
+
+        assert respuesta.status_code == HTTPStatus.OK
+        assert respuesta["HX-Trigger"] == "actualizar_estado_fase_unico"
+        tarea_delay.assert_called_once_with(
+            cookies={"PHPSESSID": "cookie"},
+            nro_expediente=expediente.numero_expediente,
+            username="abogado",
+        )
+        reg.assert_called_once_with("abogado", "sincronizacion_individual", "tarea-123")
+        assert expediente.numero_expediente in respuesta.content.decode()
+
+    @pytest.mark.parametrize(
+        "valor_enviado",
+        ["", "INEXISTENTE/2024", "PUB/2024", "OTRO/2024"],
+    )
+    def test_iniciar_descarga_unico_rechaza_expediente_invalido_o_ajeno(
+        self,
+        cliente,
+        valor_enviado: str,
+    ) -> None:
+        Expediente.objects.create(
+            usuario_asignado="abogado",
+            numero_expediente="PUB/2024",
+            caratula="PUBLICO",
+            origen="PUBLICO",
+        )
+        Expediente.objects.create(
+            usuario_asignado="otro_usuario",
+            numero_expediente="OTRO/2024",
+            caratula="AJENO",
+            origen="PRIVADO",
+        )
+
+        with (
+            patch("foros.siped.views._sesion_remota_valida", return_value=True),
+            patch(
+                "foros.siped.views.sincronizacion_individual_task.delay",
+            ) as tarea_delay,
+        ):
+            respuesta = cliente.post(
+                reverse("siped:iniciar_descarga_unico"),
+                {"expediente_seleccionado": valor_enviado},
+            )
+
+        assert respuesta.status_code == HTTPStatus.OK
+        tarea_delay.assert_not_called()
+        assert "Debe seleccionar un expediente privado válido." in (
+            respuesta.content.decode()
+        )

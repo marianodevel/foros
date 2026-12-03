@@ -22,24 +22,82 @@
     </form>
 
     <hr />
-    <p class="small fw-bold mb-2">Descarga y Consolidación Individual</p>
-    <form hx-post="{% url 'siped:iniciar_descarga_unico' %}"
+    <h3 id="titulo-descarga-individual" class="small fw-bold mb-2">
+      Descarga y Consolidación Individual
+    </h3>
+    <form id="form-descarga-unico"
+          hx-post="{% url 'siped:iniciar_descarga_unico' %}"
           hx-target="#flash-messages"
           hx-swap="beforeend"
-          aria-label="Descarga y consolidación individual">
+          aria-labelledby="titulo-descarga-individual">
       {% csrf_token %}
-      <label for="{{ form_individual.expediente_seleccionado.id_for_label }}" class="visually-hidden">
-        Expediente para sincronizar y consolidar PDF
-      </label>
-      <div class="input-group input-group-sm mb-2">
-        {{ form_individual.expediente_seleccionado }}
-        <button class="btn btn-outline-secondary"
-                type="submit"
-                {% if not existe_maestro %}disabled{% endif %}
-                title="Sincronizar y Consolidar PDF"
-                aria-label="Sincronizar y consolidar PDF del expediente seleccionado">
-          <i class="bi bi-cloud-download" aria-hidden="true"></i>
-        </button>
+      <div class="siped-combobox-wrapper mb-2"
+           data-buscador-expediente="{{ form_individual.expediente_seleccionado.id_for_label }}">
+        <search class="siped-combobox" data-combobox-ui hidden>
+          <label for="buscar-expediente-pdf" class="form-label small text-body-secondary mb-1">
+            Buscar expediente privado
+          </label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text" aria-hidden="true">
+              <i class="bi bi-search"></i>
+            </span>
+            <input type="search"
+                   id="buscar-expediente-pdf"
+                   class="form-control"
+                   role="combobox"
+                   aria-autocomplete="list"
+                   aria-expanded="false"
+                   aria-controls="lista-expedientes-pdf"
+                   aria-describedby="estado-busqueda-pdf error-expediente-pdf"
+                   placeholder="Número, carátula o dependencia..."
+                   autocomplete="off"
+                   autocorrect="off"
+                   autocapitalize="none"
+                   spellcheck="false"
+                   enterkeyhint="search"
+                   {% if not existe_maestro %}disabled{% endif %} />
+            <button type="button"
+                    id="limpiar-expediente-pdf"
+                    class="btn btn-outline-secondary"
+                    aria-label="Limpiar búsqueda"
+                    hidden>
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+            <button class="btn btn-outline-secondary"
+                    type="submit"
+                    {% if not existe_maestro %}disabled{% endif %}>
+              <i class="bi bi-cloud-download me-1" aria-hidden="true"></i>
+              Descargar<span class="visually-hidden"> y consolidar PDF del expediente seleccionado</span>
+            </button>
+          </div>
+          <ul id="lista-expedientes-pdf"
+              class="list-group siped-combobox-lista shadow-sm"
+              role="listbox"
+              aria-label="Expedientes privados coincidentes"
+              hidden></ul>
+          <p id="estado-busqueda-pdf"
+             class="small text-body-secondary mb-0 mt-1"
+             role="status"
+             aria-live="polite"></p>
+          <p id="error-expediente-pdf"
+             class="text-danger small mb-0 mt-1"
+             role="alert"
+             hidden></p>
+        </search>
+
+        <div class="input-group input-group-sm" data-combobox-fallback>
+          <label for="{{ form_individual.expediente_seleccionado.id_for_label }}" class="visually-hidden">
+            Expediente para sincronizar y consolidar PDF
+          </label>
+          {{ form_individual.expediente_seleccionado }}
+          <button class="btn btn-outline-secondary"
+                  type="submit"
+                  data-combobox-fallback-submit
+                  {% if not existe_maestro %}disabled{% endif %}
+                  aria-label="Sincronizar y consolidar PDF del expediente seleccionado">
+            <i class="bi bi-cloud-download" aria-hidden="true"></i>
+          </button>
+        </div>
       </div>
     </form>
 
