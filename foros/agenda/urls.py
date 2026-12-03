@@ -5,6 +5,7 @@ from . import views
 app_name = "agenda"
 urlpatterns = [
     path("", views.agenda_lista, name="lista"),
+    path("calendario/", views.calendario, name="calendario"),
     path("eventos/nuevo/", views.evento_formulario, name="evento_crear"),
     path("eventos/<int:pk>/", views.evento_detalle, name="evento_detalle"),
     path("eventos/<int:pk>/editar/", views.evento_formulario, name="evento_editar"),

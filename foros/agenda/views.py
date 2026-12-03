@@ -18,6 +18,8 @@ from foros.core.permisos import causas_visibles
 from foros.core.permisos import citas_visibles
 from foros.core.permisos import eventos_visibles
 
+from .calendario import construir_mes
+from .calendario import mes_desde
 from .constants import EstadoActividad
 from .forms import CitaForm
 from .forms import EventoForm
@@ -210,4 +212,14 @@ def cita_eliminar(request, pk: int):
             "titulo": "Eliminar cita",
             "cancelar": reverse("agenda:cita_detalle", args=[cita.pk]),
         },
+    )
+
+
+@login_required
+def calendario(request):
+    anio, mes = mes_desde(request.GET.get("mes"))
+    return render(
+        request,
+        "agenda/_calendario.html",
+        {"calendario": construir_mes(anio, mes)},
     )

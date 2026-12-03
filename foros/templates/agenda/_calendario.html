@@ -1,0 +1,40 @@
+<div id="calendario" class="widget-body">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <a class="btn btn-sm btn-link px-1"
+       href="{% url 'dashboard' %}?mes={{ calendario.anterior }}"
+       hx-get="{% url 'agenda:calendario' %}?mes={{ calendario.anterior }}"
+       hx-target="#calendario"
+       hx-swap="outerHTML"
+       aria-label="Mes anterior">&larr;</a>
+    <div class="cal-month mb-0">{{ calendario.etiqueta }}</div>
+    <a class="btn btn-sm btn-link px-1"
+       href="{% url 'dashboard' %}?mes={{ calendario.siguiente }}"
+       hx-get="{% url 'agenda:calendario' %}?mes={{ calendario.siguiente }}"
+       hx-target="#calendario"
+       hx-swap="outerHTML"
+       aria-label="Mes siguiente">&rarr;</a>
+  </div>
+  <div class="cal-grid">
+    <div class="cal-dn">Lu</div>
+    <div class="cal-dn">Ma</div>
+    <div class="cal-dn">Mi</div>
+    <div class="cal-dn">Ju</div>
+    <div class="cal-dn">Vi</div>
+    <div class="cal-dn">Sá</div>
+    <div class="cal-dn">Do</div>
+    {% for semana in calendario.semanas %}
+      {% for celda in semana %}
+        {% if celda.en_mes %}
+          <a class="cal-d{% if celda.es_hoy %} today{% endif %}{% if celda.cantidad %} has-act{% endif %}"
+             data-fecha="{{ celda.fecha|date:'Y-m-d' }}"
+             data-cantidad="{{ celda.cantidad }}"
+             href="{% url 'agenda:lista' %}?desde={{ celda.fecha|date:'Y-m-d' }}&amp;hasta={{ celda.fecha|date:'Y-m-d' }}"
+             {% if celda.cantidad %}title="{{ celda.titulos|join:', ' }}"{% endif %}
+             {% if celda.cantidad %}aria-label="{{ celda.fecha|date:'j/m' }}: {{ celda.cantidad }} actividad{{ celda.cantidad|pluralize:'es' }}"{% endif %}>{{ celda.dia }}</a>
+        {% else %}
+          <div class="cal-d off" aria-hidden="true">{{ celda.dia }}</div>
+        {% endif %}
+      {% endfor %}
+    {% endfor %}
+  </div>
+</div>

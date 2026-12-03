@@ -4,6 +4,8 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Max
 from django.shortcuts import render
 
+from foros.agenda.calendario import construir_mes
+from foros.agenda.calendario import mes_desde
 from foros.siped.models import Expediente
 
 
@@ -33,11 +35,12 @@ def dashboard_view(request):
             usuario_asignado=request.user.username,
             origen="PRIVADO",
         ).count()
-    except Exception:
+    except Exception:  # noqa: BLE001
         expedientes_recientes = []
         total_expedientes = 0
 
     context = {
+        "calendario": construir_mes(*mes_desde(request.GET.get("mes"))),
         "expedientes_recientes": expedientes_recientes,
         "total_expedientes": total_expedientes,
         "recordatorios": [],  # placeholder — app Recordatorios pendiente
