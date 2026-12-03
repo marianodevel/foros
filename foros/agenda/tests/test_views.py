@@ -50,7 +50,7 @@ def test_lista_agrupa_por_dia(client, user, causa: Causa) -> None:
     assert "Reunión del lunes" in contenido
 
 
-def test_por_defecto_muestra_vencidos_pendientes_y_esconde_cumplidos(
+def test_por_defecto_muestra_vencidos_pendientes_y_esconde_cumplidos_y_cancelados(
     client,
     user,
     causa: Causa,
@@ -67,6 +67,12 @@ def test_por_defecto_muestra_vencidos_pendientes_y_esconde_cumplidos(
         inicio=_en_dias(1),
         estado=EstadoActividad.CUMPLIDO,
     )
+    Evento.objects.create(
+        causa=causa,
+        titulo="Tarea cancelada",
+        inicio=_en_dias(1),
+        estado=EstadoActividad.CANCELADO,
+    )
     client.force_login(user)
 
     respuesta = client.get(reverse("agenda:lista"))
@@ -74,6 +80,7 @@ def test_por_defecto_muestra_vencidos_pendientes_y_esconde_cumplidos(
     contenido = respuesta.content.decode()
     assert contenido.index("Vencido sin cumplir") < contenido.index("Evento futuro")
     assert "Tarea ya cumplida" not in contenido
+    assert "Tarea cancelada" not in contenido
 
 
 def test_rango_todas_muestra_los_cumplidos(client, user, causa: Causa) -> None:
@@ -447,3 +454,21 @@ def test_causa_no_muestra_hora_en_evento_de_todo_el_dia(
 
     assert "10/12/2026" in contenido
     assert "00:00" not in contenido
+
+
+def test_lista_agrupa_por_dia_local_un_evento_de_23_30(
+    client,
+    user,
+    causa: Causa,
+) -> None:
+    inicio = datetime(2026, 12, 31, 23, 30, tzinfo=timezone.get_current_timezone())
+    Evento.objects.create(causa=causa, titulo="Nochevieja", inicio=inicio)
+    client.force_login(user)
+
+    contenido = client.get(
+        reverse("agenda:lista"),
+        {"rango": "todas"},
+    ).content.decode()
+
+    assert 'data-fecha="2026-12-31"' in contenido
+    assert 'data-fecha="2027-01-01"' not in contenido
