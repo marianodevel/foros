@@ -90,6 +90,7 @@ LOCAL_APPS = [
     "foros.users",
     "foros.contactos.apps.ContactosConfig",
     "foros.core.apps.CoreConfig",
+    "foros.agenda.apps.AgendaConfig",
     "foros.siped.apps.SipedConfig",
     # Your stuff: custom apps go here
 ]
