@@ -50,7 +50,7 @@ def _filtrar_por_rango(queryset, rango: str, desde, hasta):
 
 
 def _agrupar_por_dia(actividades):
-    grupos = []
+    grupos: list[tuple] = []
     for actividad in actividades:
         fecha = timezone.localtime(actividad.inicio).date()
         if grupos and grupos[-1][0] == fecha:

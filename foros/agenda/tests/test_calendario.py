@@ -57,7 +57,9 @@ def test_calendario_cuenta_eventos_y_citas_del_mes(causa: Causa) -> None:
 
 def test_calendario_respeta_la_fecha_local(causa: Causa) -> None:
     Evento.objects.create(
-        causa=causa, titulo="Tarde", inicio=_local(2026, 12, 2, hora=23),
+        causa=causa,
+        titulo="Tarde",
+        inicio=_local(2026, 12, 2, hora=23),
     )
 
     mes = construir_mes(2026, 12)
