@@ -70,8 +70,10 @@ def agenda_lista(request):
     eventos = eventos_visibles(request.user).select_related("causa")
     citas = citas_visibles(request.user).select_related("contacto")
 
-    # El filtro de estado explícito manda: no se suma al pendiente implícito.
-    rango_efectivo = "todas" if estado and rango == "pendientes" else rango
+    # Un filtro explícito de estado o de fechas manda sobre el rango por defecto.
+    rango_efectivo = (
+        "todas" if rango == "pendientes" and (estado or desde or hasta) else rango
+    )
     eventos = _filtrar_por_rango(eventos, rango_efectivo, desde, hasta)
     citas = _filtrar_por_rango(citas, rango_efectivo, desde, hasta)
 
@@ -95,16 +97,18 @@ def agenda_lista(request):
     contexto = {
         "pagina": pagina,
         "dias": _agrupar_por_dia(pagina.object_list),
-        "rango": rango,
+        "rango": rango_efectivo,
         "tipo": tipo,
         "causa": causa_id,
         "estado": estado,
         "q": busqueda,
+        "desde": desde,
+        "hasta": hasta,
         "estados": EstadoActividad.choices,
         "causas": causas_visibles(request.user).order_by("numero"),
     }
     if request.headers.get("HX-Request"):
-        return render(request, "agenda/lista.html#tabla", contexto)
+        return render(request, "agenda/lista.html#contenido", contexto)
     return render(request, "agenda/lista.html", contexto)
 
 

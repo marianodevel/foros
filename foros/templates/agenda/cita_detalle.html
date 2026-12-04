@@ -23,7 +23,13 @@
       {% endif %}
     </dd>
     <dt class="col-sm-3">Fin</dt>
-    <dd class="col-sm-9">{{ cita.fin|date:"l j \d\e F \d\e Y, H:i"|default:"—" }}</dd>
+    <dd class="col-sm-9">
+      {% if cita.todo_el_dia %}
+        {{ cita.fin|date:"l j \d\e F \d\e Y"|default:"—" }}
+      {% else %}
+        {{ cita.fin|date:"l j \d\e F \d\e Y, H:i"|default:"—" }}
+      {% endif %}
+    </dd>
     <dt class="col-sm-3">Lugar</dt>
     <dd class="col-sm-9">{{ cita.lugar|default:"—" }}</dd>
     <dt class="col-sm-3">Contacto</dt>

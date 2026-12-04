@@ -5,6 +5,7 @@
        hx-get="{% url 'agenda:calendario' %}?mes={{ calendario.anterior }}"
        hx-target="#calendario"
        hx-swap="outerHTML"
+       hx-push-url="{% url 'dashboard' %}?mes={{ calendario.anterior }}"
        aria-label="Mes anterior">&larr;</a>
     <div class="cal-month mb-0">{{ calendario.etiqueta }}</div>
     <a class="btn btn-sm btn-link px-1"
@@ -12,6 +13,7 @@
        hx-get="{% url 'agenda:calendario' %}?mes={{ calendario.siguiente }}"
        hx-target="#calendario"
        hx-swap="outerHTML"
+       hx-push-url="{% url 'dashboard' %}?mes={{ calendario.siguiente }}"
        aria-label="Mes siguiente">&rarr;</a>
   </div>
   <div class="cal-grid">

@@ -29,7 +29,13 @@
       {% endif %}
     </dd>
     <dt class="col-sm-3">Fin</dt>
-    <dd class="col-sm-9">{{ evento.fin|date:"l j \d\e F \d\e Y, H:i"|default:"—" }}</dd>
+    <dd class="col-sm-9">
+      {% if evento.todo_el_dia %}
+        {{ evento.fin|date:"l j \d\e F \d\e Y"|default:"—" }}
+      {% else %}
+        {{ evento.fin|date:"l j \d\e F \d\e Y, H:i"|default:"—" }}
+      {% endif %}
+    </dd>
     <dt class="col-sm-3">Estado</dt>
     <dd class="col-sm-9">{{ evento.get_estado_display }}</dd>
     <dt class="col-sm-3">Notas</dt>

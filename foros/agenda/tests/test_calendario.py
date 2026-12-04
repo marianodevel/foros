@@ -22,13 +22,19 @@ def causa() -> Causa:
     return Causa.objects.create(tipo=TipoCausa.JUDICIAL, numero="1/2026")
 
 
-def _local(anio: int, mes: int, dia: int, hora: int = 10) -> datetime:
+def _local(
+    anio: int,
+    mes: int,
+    dia: int,
+    hora: int = 10,
+    minuto: int = 0,
+) -> datetime:
     return datetime(
         anio,
         mes,
         dia,
         hora,
-        0,
+        minuto,
         tzinfo=timezone.get_current_timezone(),
     )
 
@@ -176,3 +182,74 @@ def test_el_numero_del_calendario_coincide_con_la_lista_del_dia(
     tablero = client.get(reverse("dashboard"), {"mes": "2026-12"})
     assert 'data-fecha="2026-12-10"' in tablero.content.decode()
     assert 'data-cantidad="2"' in tablero.content.decode()
+
+
+def test_dashboard_carga_htmx(client, user) -> None:
+    client.force_login(user)
+
+    contenido = client.get(reverse("dashboard")).content.decode()
+
+    assert "htmx.org@1.9.10" in contenido
+
+
+def test_paginas_de_la_app_cargan_htmx(client, user) -> None:
+    client.force_login(user)
+
+    contenido = client.get(reverse("agenda:lista")).content.decode()
+
+    assert "htmx.org@1.9.10" in contenido
+
+
+def test_ultimo_dia_del_mes_a_las_23_30_cuenta_en_diciembre(
+    user,
+    causa: Causa,
+) -> None:
+    Evento.objects.create(
+        causa=causa,
+        titulo="Nochevieja",
+        inicio=_local(2026, 12, 31, hora=23, minuto=30),
+    )
+
+    diciembre = construir_mes(2026, 12, user)
+    enero = construir_mes(2027, 1, user)
+    celdas_diciembre = {
+        celda["fecha"].isoformat(): celda
+        for semana in diciembre["semanas"]
+        for celda in semana
+    }
+    celdas_enero = {
+        celda["fecha"].isoformat(): celda
+        for semana in enero["semanas"]
+        for celda in semana
+    }
+
+    assert celdas_diciembre["2026-12-31"]["cantidad"] == 1
+    assert celdas_enero["2027-01-01"]["cantidad"] == 0
+
+
+def test_navegacion_de_diciembre_a_enero_por_url(
+    client,
+    user,
+    causa: Causa,
+) -> None:
+    Evento.objects.create(causa=causa, titulo="Fin de año", inicio=_local(2026, 12, 31))
+    client.force_login(user)
+
+    diciembre = client.get(reverse("dashboard"), {"mes": "2026-12"})
+    contenido = diciembre.content.decode()
+    assert "?mes=2027-01" in contenido
+    assert "Diciembre 2026" in contenido
+
+    enero = client.get(reverse("dashboard"), {"mes": "2027-01"})
+    assert "Enero 2027" in enero.content.decode()
+
+
+def test_calendario_actualiza_la_url_al_navegar_con_htmx(client, user) -> None:
+    client.force_login(user)
+
+    contenido = client.get(reverse("dashboard"), {"mes": "2026-12"}).content.decode()
+    anterior = f"{reverse('dashboard')}?mes=2026-11"
+    siguiente = f"{reverse('dashboard')}?mes=2027-01"
+
+    assert f'hx-push-url="{anterior}"' in contenido
+    assert f'hx-push-url="{siguiente}"' in contenido

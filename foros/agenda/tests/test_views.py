@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from datetime import timedelta
 
 import pytest
@@ -49,7 +50,7 @@ def test_lista_agrupa_por_dia(client, user, causa: Causa) -> None:
     assert "Reunión del lunes" in contenido
 
 
-def test_por_defecto_muestra_vencidos_pendientes_y_esconde_cumplidos(
+def test_por_defecto_muestra_vencidos_pendientes_y_esconde_cumplidos_y_cancelados(
     client,
     user,
     causa: Causa,
@@ -66,6 +67,12 @@ def test_por_defecto_muestra_vencidos_pendientes_y_esconde_cumplidos(
         inicio=_en_dias(1),
         estado=EstadoActividad.CUMPLIDO,
     )
+    Evento.objects.create(
+        causa=causa,
+        titulo="Tarea cancelada",
+        inicio=_en_dias(1),
+        estado=EstadoActividad.CANCELADO,
+    )
     client.force_login(user)
 
     respuesta = client.get(reverse("agenda:lista"))
@@ -73,6 +80,7 @@ def test_por_defecto_muestra_vencidos_pendientes_y_esconde_cumplidos(
     contenido = respuesta.content.decode()
     assert contenido.index("Vencido sin cumplir") < contenido.index("Evento futuro")
     assert "Tarea ya cumplida" not in contenido
+    assert "Tarea cancelada" not in contenido
 
 
 def test_rango_todas_muestra_los_cumplidos(client, user, causa: Causa) -> None:
@@ -336,3 +344,152 @@ def test_fecha_invalida_no_rompe_la_lista(client, user, causa: Causa) -> None:
     contenido = respuesta.content.decode()
     assert respuesta.status_code == 200  # noqa: PLR2004
     assert "Audiencia" in contenido
+
+
+def test_dia_del_calendario_precarga_las_fechas(client, user, causa: Causa) -> None:
+    objetivo = _en_dias(3)
+    Evento.objects.create(causa=causa, titulo="Ese día", inicio=objetivo)
+    client.force_login(user)
+    fecha = timezone.localtime(objetivo).date().isoformat()
+
+    respuesta = client.get(
+        reverse("agenda:lista"),
+        {"desde": fecha, "hasta": fecha},
+    )
+
+    contenido = respuesta.content.decode()
+    assert 'name="desde"' in contenido
+    assert f'value="{fecha}"' in contenido
+    assert 'name="hasta"' in contenido
+    # Las fechas mandan sobre el rango: el select no puede decir "Pendientes".
+    assert '<option value="todas" selected' in contenido
+    assert "Limpiar fechas" in contenido
+
+
+def test_limpiar_fechas_conserva_los_demas_filtros(
+    client,
+    user,
+    causa: Causa,
+) -> None:
+    client.force_login(user)
+    fecha = timezone.localdate().isoformat()
+
+    respuesta = client.get(
+        reverse("agenda:lista"),
+        {
+            "desde": fecha,
+            "hasta": fecha,
+            "tipo": "eventos",
+            "q": "Audi",
+        },
+    )
+
+    contenido = respuesta.content.decode()
+    assert 'id="quitar-fechas"' in contenido
+    assert "tipo=eventos" in contenido
+    assert "q=Audi" in contenido
+
+
+def _actividad_todo_el_dia(anio: int, mes: int) -> tuple:
+    inicio = datetime(anio, mes, 10, 0, 0, tzinfo=timezone.get_current_timezone())
+    fin = datetime(anio, mes, 11, 0, 0, tzinfo=timezone.get_current_timezone())
+    return inicio, fin
+
+
+def test_evento_todo_el_dia_no_muestra_hora(client, user, causa: Causa) -> None:
+    inicio, fin = _actividad_todo_el_dia(2026, 12)
+    evento = Evento.objects.create(
+        causa=causa,
+        titulo="Feriado",
+        inicio=inicio,
+        fin=fin,
+        todo_el_dia=True,
+    )
+    client.force_login(user)
+
+    contenido = client.get(
+        reverse("agenda:evento_detalle", args=[evento.pk]),
+    ).content.decode()
+
+    assert "10 de diciembre de 2026" in contenido
+    assert "00:00" not in contenido
+
+
+def test_cita_todo_el_dia_no_muestra_hora(client, user) -> None:
+    inicio, fin = _actividad_todo_el_dia(2026, 12)
+    cita = Cita.objects.create(
+        titulo="Trámite",
+        inicio=inicio,
+        fin=fin,
+        todo_el_dia=True,
+    )
+    client.force_login(user)
+
+    contenido = client.get(
+        reverse("agenda:cita_detalle", args=[cita.pk]),
+    ).content.decode()
+
+    assert "10 de diciembre de 2026" in contenido
+    assert "00:00" not in contenido
+
+
+def test_causa_no_muestra_hora_en_evento_de_todo_el_dia(
+    client,
+    user,
+    causa: Causa,
+) -> None:
+    inicio, fin = _actividad_todo_el_dia(2026, 12)
+    Evento.objects.create(
+        causa=causa,
+        titulo="Feriado",
+        inicio=inicio,
+        fin=fin,
+        todo_el_dia=True,
+    )
+    client.force_login(user)
+
+    contenido = client.get(
+        reverse("core:causa_detalle", args=[causa.pk]),
+    ).content.decode()
+
+    assert "10/12/2026" in contenido
+    assert "00:00" not in contenido
+
+
+def test_lista_agrupa_por_dia_local_un_evento_de_23_30(
+    client,
+    user,
+    causa: Causa,
+) -> None:
+    inicio = datetime(2026, 12, 31, 23, 30, tzinfo=timezone.get_current_timezone())
+    Evento.objects.create(causa=causa, titulo="Nochevieja", inicio=inicio)
+    client.force_login(user)
+
+    contenido = client.get(
+        reverse("agenda:lista"),
+        {"rango": "todas"},
+    ).content.decode()
+
+    assert 'data-fecha="2026-12-31"' in contenido
+    assert 'data-fecha="2027-01-01"' not in contenido
+
+
+def test_htmx_con_fechas_muestra_los_controles_actualizados(
+    client,
+    user,
+    causa: Causa,
+) -> None:
+    client.force_login(user)
+    fecha = timezone.localdate().isoformat()
+
+    respuesta = client.get(
+        reverse("agenda:lista"),
+        {"desde": fecha, "hasta": fecha},
+        HTTP_HX_REQUEST="true",
+    )
+
+    contenido = respuesta.content.decode()
+    assert 'name="desde"' in contenido
+    assert 'name="hasta"' in contenido
+    assert '<option value="todas" selected' in contenido
+    assert 'id="quitar-fechas"' in contenido
