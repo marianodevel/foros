@@ -108,7 +108,7 @@ def agenda_lista(request):
         "causas": causas_visibles(request.user).order_by("numero"),
     }
     if request.headers.get("HX-Request"):
-        return render(request, "agenda/lista.html#tabla", contexto)
+        return render(request, "agenda/lista.html#contenido", contexto)
     return render(request, "agenda/lista.html", contexto)
 
 

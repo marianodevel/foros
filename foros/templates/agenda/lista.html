@@ -11,125 +11,127 @@
     </div>
   </div>
 
-  <form class="row g-2 mb-3"
-        hx-get="{% url 'agenda:lista' %}"
-        hx-target="#tabla-agenda"
-        hx-swap="innerHTML"
-        hx-push-url="true"
-        role="search">
-    <div class="col-sm-3">
-      <label class="visually-hidden" for="rango">Rango</label>
-      <select class="form-select" id="rango" name="rango">
-        <option value="pendientes" {% if rango == "pendientes" %}selected{% endif %}>Pendientes</option>
-        <option value="hoy" {% if rango == "hoy" %}selected{% endif %}>Hoy</option>
-        <option value="semana" {% if rango == "semana" %}selected{% endif %}>Próximos 7 días</option>
-        <option value="mes" {% if rango == "mes" %}selected{% endif %}>Este mes</option>
-        <option value="todas" {% if rango == "todas" %}selected{% endif %}>Todas</option>
-      </select>
-    </div>
-    <div class="col-sm-3">
-      <label class="visually-hidden" for="tipo">Tipo</label>
-      <select class="form-select" id="tipo" name="tipo">
-        <option value="todos" {% if tipo == "todos" %}selected{% endif %}>Eventos y citas</option>
-        <option value="eventos" {% if tipo == "eventos" %}selected{% endif %}>Sólo eventos</option>
-        <option value="citas" {% if tipo == "citas" %}selected{% endif %}>Sólo citas</option>
-      </select>
-    </div>
-    <div class="col-sm-2">
-      <label class="visually-hidden" for="estado">Estado</label>
-      <select class="form-select" id="estado" name="estado">
-        <option value="">Todos los estados</option>
-        {% for valor, etiqueta in estados %}
-          <option value="{{ valor }}" {% if valor == estado %}selected{% endif %}>{{ etiqueta }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-sm-3">
-      <label class="visually-hidden" for="causa">Causa</label>
-      <select class="form-select" id="causa" name="causa">
-        <option value="">Todas las causas</option>
-        {% for c in causas %}
-          <option value="{{ c.pk }}" {% if c.pk|stringformat:"s" == causa %}selected{% endif %}>{{ c }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-sm-1">
-      <label class="visually-hidden" for="q">Buscar</label>
-      <input class="form-control" type="search" id="q" name="q" value="{{ q }}" placeholder="Buscar" />
-    </div>
-    <div class="col-sm-3">
-      <label class="form-label small mb-1" for="desde">Desde</label>
-      <input class="form-control" type="date" id="desde" name="desde"
-             value="{{ desde|date:'Y-m-d' }}" />
-    </div>
-    <div class="col-sm-3">
-      <label class="form-label small mb-1" for="hasta">Hasta</label>
-      <input class="form-control" type="date" id="hasta" name="hasta"
-             value="{{ hasta|date:'Y-m-d' }}" />
-    </div>
-    <div class="col-sm-3 d-flex align-items-end">
-      {% if desde or hasta %}
-        <a id="quitar-fechas" class="btn btn-link px-0"
-           href="{% querystring desde=None hasta=None %}">Limpiar fechas</a>
-      {% endif %}
-    </div>
-    <div class="col-12">
-      <button class="btn btn-outline-secondary" type="submit">Filtrar</button>
-    </div>
-  </form>
-
-  <div id="tabla-agenda">
-    {% partialdef tabla inline %}
-      {% for fecha, actividades in dias %}
-        <h2 class="h6 mt-3 agenda-dia" data-fecha="{{ fecha|date:'Y-m-d' }}">
-          {{ fecha|date:"l j \d\e F \d\e Y" }}
-        </h2>
-        <div class="table-responsive">
-          <table class="table table-sm table-hover align-middle">
-            <thead>
-              <tr>
-                <th scope="col" class="w-10">Hora</th>
-                <th scope="col">Actividad</th>
-                <th scope="col">Vínculo</th>
-                <th scope="col">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for actividad in actividades %}
-                <tr>
-                  <td>
-                    {% if actividad.todo_el_dia %}
-                      Todo el día
-                    {% else %}
-                      {{ actividad.inicio|date:"H:i" }}
-                    {% endif %}
-                  </td>
-                  <td>
-                    {% if actividad.tipo_registro == "evento" %}
-                      <span class="badge text-bg-light">Evento</span>
-                      <a href="{% url 'agenda:evento_detalle' actividad.pk %}">{{ actividad.titulo }}</a>
-                    {% else %}
-                      <span class="badge text-bg-light">Cita</span>
-                      <a href="{% url 'agenda:cita_detalle' actividad.pk %}">{{ actividad.titulo }}</a>
-                    {% endif %}
-                  </td>
-                  <td>
-                    {% if actividad.tipo_registro == "evento" %}
-                      {{ actividad.causa }}
-                    {% else %}
-                      {{ actividad.contacto|default:"—" }}
-                    {% endif %}
-                  </td>
-                  <td>{{ actividad.get_estado_display }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+  <div id="agenda-contenido">
+    {% partialdef contenido inline %}
+      <form class="row g-2 mb-3"
+            hx-get="{% url 'agenda:lista' %}"
+            hx-target="#agenda-contenido"
+            hx-swap="innerHTML"
+            hx-push-url="true"
+            role="search">
+        <div class="col-sm-3">
+          <label class="visually-hidden" for="rango">Rango</label>
+          <select class="form-select" id="rango" name="rango">
+            <option value="pendientes" {% if rango == "pendientes" %}selected{% endif %}>Pendientes</option>
+            <option value="hoy" {% if rango == "hoy" %}selected{% endif %}>Hoy</option>
+            <option value="semana" {% if rango == "semana" %}selected{% endif %}>Próximos 7 días</option>
+            <option value="mes" {% if rango == "mes" %}selected{% endif %}>Este mes</option>
+            <option value="todas" {% if rango == "todas" %}selected{% endif %}>Todas</option>
+          </select>
         </div>
-      {% empty %}
-        <p class="text-muted mt-3">No hay actividades para mostrar.</p>
-      {% endfor %}
-      {% include "_paginacion.html" with destino="#tabla-agenda" %}
+        <div class="col-sm-3">
+          <label class="visually-hidden" for="tipo">Tipo</label>
+          <select class="form-select" id="tipo" name="tipo">
+            <option value="todos" {% if tipo == "todos" %}selected{% endif %}>Eventos y citas</option>
+            <option value="eventos" {% if tipo == "eventos" %}selected{% endif %}>Sólo eventos</option>
+            <option value="citas" {% if tipo == "citas" %}selected{% endif %}>Sólo citas</option>
+          </select>
+        </div>
+        <div class="col-sm-2">
+          <label class="visually-hidden" for="estado">Estado</label>
+          <select class="form-select" id="estado" name="estado">
+            <option value="">Todos los estados</option>
+            {% for valor, etiqueta in estados %}
+              <option value="{{ valor }}" {% if valor == estado %}selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-sm-3">
+          <label class="visually-hidden" for="causa">Causa</label>
+          <select class="form-select" id="causa" name="causa">
+            <option value="">Todas las causas</option>
+            {% for c in causas %}
+              <option value="{{ c.pk }}" {% if c.pk|stringformat:"s" == causa %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-sm-1">
+          <label class="visually-hidden" for="q">Buscar</label>
+          <input class="form-control" type="search" id="q" name="q" value="{{ q }}" placeholder="Buscar" />
+        </div>
+        <div class="col-sm-3">
+          <label class="form-label small mb-1" for="desde">Desde</label>
+          <input class="form-control" type="date" id="desde" name="desde"
+                 value="{{ desde|date:'Y-m-d' }}" />
+        </div>
+        <div class="col-sm-3">
+          <label class="form-label small mb-1" for="hasta">Hasta</label>
+          <input class="form-control" type="date" id="hasta" name="hasta"
+                 value="{{ hasta|date:'Y-m-d' }}" />
+        </div>
+        <div class="col-sm-3 d-flex align-items-end">
+          {% if desde or hasta %}
+            <a id="quitar-fechas" class="btn btn-link px-0"
+               href="{% querystring desde=None hasta=None %}">Limpiar fechas</a>
+          {% endif %}
+        </div>
+        <div class="col-12">
+          <button class="btn btn-outline-secondary" type="submit">Filtrar</button>
+        </div>
+      </form>
+
+      <div id="tabla-agenda">
+        {% for fecha, actividades in dias %}
+          <h2 class="h6 mt-3 agenda-dia" data-fecha="{{ fecha|date:'Y-m-d' }}">
+            {{ fecha|date:"l j \d\e F \d\e Y" }}
+          </h2>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+              <thead>
+                <tr>
+                  <th scope="col" class="w-10">Hora</th>
+                  <th scope="col">Actividad</th>
+                  <th scope="col">Vínculo</th>
+                  <th scope="col">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for actividad in actividades %}
+                  <tr>
+                    <td>
+                      {% if actividad.todo_el_dia %}
+                        Todo el día
+                      {% else %}
+                        {{ actividad.inicio|date:"H:i" }}
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if actividad.tipo_registro == "evento" %}
+                        <span class="badge text-bg-light">Evento</span>
+                        <a href="{% url 'agenda:evento_detalle' actividad.pk %}">{{ actividad.titulo }}</a>
+                      {% else %}
+                        <span class="badge text-bg-light">Cita</span>
+                        <a href="{% url 'agenda:cita_detalle' actividad.pk %}">{{ actividad.titulo }}</a>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if actividad.tipo_registro == "evento" %}
+                        {{ actividad.causa }}
+                      {% else %}
+                        {{ actividad.contacto|default:"—" }}
+                      {% endif %}
+                    </td>
+                    <td>{{ actividad.get_estado_display }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% empty %}
+          <p class="text-muted mt-3">No hay actividades para mostrar.</p>
+        {% endfor %}
+        {% include "_paginacion.html" with destino="#agenda-contenido" %}
+      </div>
     {% endpartialdef %}
   </div>
 {% endblock content %}

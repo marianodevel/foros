@@ -472,3 +472,24 @@ def test_lista_agrupa_por_dia_local_un_evento_de_23_30(
 
     assert 'data-fecha="2026-12-31"' in contenido
     assert 'data-fecha="2027-01-01"' not in contenido
+
+
+def test_htmx_con_fechas_muestra_los_controles_actualizados(
+    client,
+    user,
+    causa: Causa,
+) -> None:
+    client.force_login(user)
+    fecha = timezone.localdate().isoformat()
+
+    respuesta = client.get(
+        reverse("agenda:lista"),
+        {"desde": fecha, "hasta": fecha},
+        HTTP_HX_REQUEST="true",
+    )
+
+    contenido = respuesta.content.decode()
+    assert 'name="desde"' in contenido
+    assert 'name="hasta"' in contenido
+    assert '<option value="todas" selected' in contenido
+    assert 'id="quitar-fechas"' in contenido

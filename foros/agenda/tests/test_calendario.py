@@ -242,3 +242,14 @@ def test_navegacion_de_diciembre_a_enero_por_url(
 
     enero = client.get(reverse("dashboard"), {"mes": "2027-01"})
     assert "Enero 2027" in enero.content.decode()
+
+
+def test_calendario_actualiza_la_url_al_navegar_con_htmx(client, user) -> None:
+    client.force_login(user)
+
+    contenido = client.get(reverse("dashboard"), {"mes": "2026-12"}).content.decode()
+    anterior = f"{reverse('dashboard')}?mes=2026-11"
+    siguiente = f"{reverse('dashboard')}?mes=2027-01"
+
+    assert f'hx-push-url="{anterior}"' in contenido
+    assert f'hx-push-url="{siguiente}"' in contenido
