@@ -2,7 +2,7 @@
   <div class="movimiento-cabecera">
     <span class="chip">{{ mov.tipo|default:"Movimiento" }}</span>
     <span class="texto-suave pequeno">
-      {% with fecha=mov.fecha_presentacion|default:mov.fecha_firma|default:mov.fecha_publicacion %}
+      {% with fecha=mov.fecha_publicacion|default:mov.fecha_firma|default:mov.fecha_presentacion %}
         {% if fecha %}{{ fecha|date:"d/m/Y H:i" }}{% else %}Sin fecha{% endif %}
       {% endwith %}
     </span>

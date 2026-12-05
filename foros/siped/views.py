@@ -16,6 +16,7 @@ from django.db.models import F
 from django.db.models import Max
 from django.db.models import Prefetch
 from django.db.models import Q
+from django.db.models.functions import Coalesce
 from django.http import FileResponse
 from django.http import Http404
 from django.http import HttpResponse
@@ -1010,14 +1011,12 @@ def _fila_movimiento_csv(mov: Movimiento) -> list[str]:
 @siped_login_required
 def exportar_movimientos_todos(request):
     usuario = request.session.get("siped_username")
-    movimientos = (
+    movimientos = _con_fecha_evento(
         Movimiento.objects.filter(
             expediente__usuario_asignado=usuario,
             expediente__origen="PRIVADO",
-        )
-        .select_related("expediente")
-        .order_by("expediente__numero_expediente", "-id")
-    )
+        ).select_related("expediente"),
+    ).order_by("expediente__numero_expediente", *_orden_por_evento())
 
     response = HttpResponse(content_type="text/csv")
     response["Content-Disposition"] = (
@@ -1042,10 +1041,12 @@ def exportar_movimientos_individual(request):
         messages.warning(request, "Debe especificar un expediente.")
         return redirect("siped:indice")
 
-    movimientos = Movimiento.objects.filter(
-        expediente__usuario_asignado=usuario,
-        expediente__numero_expediente=nro_exp,
-    ).order_by("-id")
+    movimientos = _con_fecha_evento(
+        Movimiento.objects.filter(
+            expediente__usuario_asignado=usuario,
+            expediente__numero_expediente=nro_exp,
+        ),
+    ).order_by(*_orden_por_evento())
 
     nombre_seguro = nro_exp.replace("/", "-").replace("\\", "-")
     response = HttpResponse(content_type="text/csv")
@@ -1303,14 +1304,38 @@ def movel_dashboard(request):
     return render(request, "siped/movil/expedientes.html", ctx)
 
 
-def _movimientos_ordenados(expediente=None):
-    """Movimientos del más reciente al más antiguo para la PWA."""
-    queryset = Movimiento.objects.order_by(
-        F("fecha_presentacion").desc(nulls_last=True),
+def _con_fecha_evento(queryset):
+    """
+    Anota cada movimiento con la fecha que muestra la intranet.
+
+    La fecha relevante es la del evento publicado, no la presentación: las
+    providencias y demás movimientos del tribunal no tienen
+    ``fecha_presentacion`` y, si se ordenara por ella, quedarían siempre
+    debajo de los escritos. Se usa la misma prioridad que muestra la intranet
+    (publicación, firma, presentación).
+    """
+    return queryset.annotate(
+        fecha_evento=Coalesce(
+            "fecha_publicacion",
+            "fecha_firma",
+            "fecha_presentacion",
+        ),
+    )
+
+
+def _orden_por_evento() -> tuple:
+    """Orden cronológico descendente por la fecha del evento."""
+    return (
+        F("fecha_evento").desc(nulls_last=True),
         F("fecha_firma").desc(nulls_last=True),
-        F("fecha_publicacion").desc(nulls_last=True),
+        F("fecha_presentacion").desc(nulls_last=True),
         "-id",
     )
+
+
+def _movimientos_ordenados(expediente=None):
+    """Movimientos del más reciente al más antiguo para la PWA."""
+    queryset = _con_fecha_evento(Movimiento.objects).order_by(*_orden_por_evento())
     if expediente is not None:
         queryset = queryset.filter(expediente=expediente)
     return queryset
