@@ -17,6 +17,8 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
   build-essential \
   # psycopg dependencies
   libpq-dev \
+  # compresión de PDF
+  ghostscript \
   gettext \
   wait-for-it
 

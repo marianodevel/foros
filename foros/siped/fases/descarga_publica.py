@@ -14,6 +14,7 @@ from .. import scraper_tasks
 from ..exceptions import SesionSIPEDExpirada
 from ..models import DocumentoAdjunto
 from ..models import Expediente
+from ..pdf import comprimir_pdf
 from ..utils import manejar_fase_con_sesion
 
 logger = logging.getLogger(__name__)
@@ -107,7 +108,9 @@ def ejecutar_descarga_publica(
                 continue
 
             try:
-                contenido_pdf = scraper_tasks.descargar_pdf_en_memoria(session, url_pdf)
+                contenido_pdf = comprimir_pdf(
+                    scraper_tasks.descargar_pdf_en_memoria(session, url_pdf),
+                )
 
                 nuevo_documento = DocumentoAdjunto(
                     movimiento=mov,
@@ -163,7 +166,7 @@ def ejecutar_descarga_publica(
             )
             nuevo_consolidado.archivo.save(
                 nombre_consolidado,
-                ContentFile(output_pdf.getvalue()),
+                ContentFile(comprimir_pdf(output_pdf.getvalue())),
             )
         except Exception as e:
             logger.error(
