@@ -204,6 +204,34 @@ class TestVistasMoviles:
         assert "PEREZ C GOMEZ" in contenido
         assert "TEXTO COMPLETO DEL MOVIMIENTO" in contenido
 
+    def test_expediente_detalle_ordena_por_fecha_del_evento(
+        self,
+        cliente_movil,
+        sesion_remota_valida,
+        expediente,
+    ) -> None:
+        Movimiento.objects.create(
+            expediente=expediente,
+            tipo="ESCRITO",
+            descripcion="ESCRITO PRESENTADO ANTES",
+            fecha_presentacion=timezone.now() - timedelta(days=2),
+        )
+        Movimiento.objects.create(
+            expediente=expediente,
+            tipo="PROVIDENCIA",
+            descripcion="PROVIDENCIA PUBLICADA DESPUES",
+            fecha_publicacion=timezone.now(),
+        )
+
+        respuesta = cliente_movil.get(
+            reverse("siped:movel_expediente", args=[expediente.pk]),
+        )
+
+        contenido = respuesta.content.decode()
+        assert contenido.index("PROVIDENCIA PUBLICADA DESPUES") < contenido.index(
+            "ESCRITO PRESENTADO ANTES",
+        )
+
     def test_expediente_de_otro_usuario_da_404(
         self,
         cliente_movil,

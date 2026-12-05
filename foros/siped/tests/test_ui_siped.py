@@ -431,3 +431,51 @@ class TestBuscadorDescargaIndividual:
         assert "Debe seleccionar un expediente privado válido." in (
             respuesta.content.decode()
         )
+
+
+class TestExportacionMovimientos:
+    """Las exportaciones CSV deben seguir el orden cronológico del evento."""
+
+    def _crear_movimientos_desordenados(self, expediente) -> None:
+        zona = timezone.get_current_timezone()
+        Movimiento.objects.create(
+            expediente=expediente,
+            descripcion="EVENTO MAS RECIENTE",
+            fecha_publicacion=datetime(2024, 3, 1, 9, 0, tzinfo=zona),
+        )
+        Movimiento.objects.create(
+            expediente=expediente,
+            descripcion="EVENTO MAS ANTIGUO",
+            fecha_presentacion=datetime(2024, 1, 1, 9, 0, tzinfo=zona),
+        )
+
+    def test_exportacion_individual_ordena_por_fecha_del_evento(
+        self,
+        cliente,
+        expediente,
+    ) -> None:
+        self._crear_movimientos_desordenados(expediente)
+
+        respuesta = cliente.get(
+            reverse("siped:exportar_movimientos_individual"),
+            {"exp": expediente.numero_expediente},
+        )
+
+        contenido = respuesta.content.decode()
+        assert contenido.index("EVENTO MAS RECIENTE") < contenido.index(
+            "EVENTO MAS ANTIGUO",
+        )
+
+    def test_exportacion_completa_ordena_por_fecha_del_evento(
+        self,
+        cliente,
+        expediente,
+    ) -> None:
+        self._crear_movimientos_desordenados(expediente)
+
+        respuesta = cliente.get(reverse("siped:exportar_movimientos_todos"))
+
+        contenido = respuesta.content.decode()
+        assert contenido.index("EVENTO MAS RECIENTE") < contenido.index(
+            "EVENTO MAS ANTIGUO",
+        )

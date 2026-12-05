@@ -1,7 +1,7 @@
 <div class="border-start border-3 border-primary ps-3 py-2 mb-3">
   <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
     {% if mov.tipo %}<span class="badge bg-secondary">{{ mov.tipo }}</span>{% endif %}
-    {% with fecha=mov.fecha_presentacion|default:mov.fecha_firma|default:mov.fecha_publicacion %}
+    {% with fecha=mov.fecha_publicacion|default:mov.fecha_firma|default:mov.fecha_presentacion %}
       <small class="text-muted">
         {% if fecha %}
           {{ fecha|date:"d/m/Y H:i" }}
