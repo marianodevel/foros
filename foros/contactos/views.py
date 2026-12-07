@@ -136,6 +136,16 @@ def _tipo_formulario(request, contacto: Contacto | None) -> str:
     return tipo if tipo in TipoContacto.values else TipoContacto.CLIENTE
 
 
+def _empleadoras_sugeridas(tipo: str):
+    if tipo != TipoContacto.CLIENTE:
+        return []
+    return (
+        Contacto.objects.filter(tipo=TipoContacto.TERCERO)
+        .order_by("nombre")
+        .values_list("nombre", flat=True)
+    )
+
+
 @dataclass
 class _FormularioContacto:
     form: ContactoForm
@@ -231,6 +241,7 @@ def formulario(request, pk: int | None = None):
         "modal": modal,
         "accion": request.get_full_path(),
         "tipo": tipo,
+        "empleadoras": _empleadoras_sugeridas(tipo),
         "titulo": "Editar contacto" if contacto else "Nuevo contacto",
         "cancelar": _destino_contacto(contacto, causa),
     }
