@@ -75,6 +75,20 @@ class CausaContactoForm(FormularioBase):
         ).queryset = Contacto.objects.filter(activo=True)
 
 
+class RolCausaForm(FormularioBase):
+    """Rol con el que un contacto nuevo se vincula a una causa."""
+
+    class Meta:
+        model = CausaContacto
+        fields = ["rol"]
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        campo_rol = self.fields["rol"]
+        campo_rol.label = "Rol en la causa"
+        campo_rol.help_text = "Carácter con el que el contacto participa en esta causa."
+
+
 class CuentaExternaForm(FormularioBase):
     class Meta:
         model = CuentaExterna

@@ -1,0 +1,16 @@
+{% load crispy_forms_tags %}
+
+<h3 class="h5 mb-3">{{ titulo }}</h3>
+
+<form hx-post="{{ accion }}"
+      hx-target="#modal-contacto-body"
+      hx-swap="innerHTML"
+      novalidate>
+  {% csrf_token %}
+  {% include "contactos/_formulario_campos.html" %}
+
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary" type="submit">Guardar</button>
+    <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">Cancelar</button>
+  </div>
+</form>

@@ -1,14 +1,23 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.http import Http404
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from foros.core.forms import RolCausaForm
+from foros.core.models import Causa
+from foros.core.models import CausaContacto
+from foros.core.permisos import causas_visibles
 from foros.core.permisos import contactos_visibles
 
 from .constants import TipoContacto
@@ -19,6 +28,9 @@ from .forms import MedioContactoFormSet
 from .forms import SecretariaFormSet
 from .forms import detalle_form_para
 from .models import Contacto
+
+if TYPE_CHECKING:
+    from django import forms
 
 POR_PAGINA = 20
 
@@ -107,57 +119,123 @@ def _formularios_para(tipo: str, contacto: Contacto, datos):
     return detalle_form_para(tipo, datos, instance=detalle), formsets
 
 
+def _causa_de_contexto(request) -> Causa | None:
+    """Causa desde la que se abrió el formulario, si se indicó."""
+    causa_pk = request.GET.get("causa") or request.POST.get("causa")
+    if not causa_pk:
+        return None
+    if not causa_pk.isdigit():
+        raise Http404
+    return get_object_or_404(causas_visibles(request.user), pk=int(causa_pk))
+
+
+def _tipo_formulario(request, contacto: Contacto | None) -> str:
+    if contacto is not None:
+        return contacto.tipo
+    tipo = request.POST.get("tipo") or request.GET.get("tipo") or TipoContacto.CLIENTE
+    return tipo if tipo in TipoContacto.values else TipoContacto.CLIENTE
+
+
+@dataclass
+class _FormularioContacto:
+    form: ContactoForm
+    detalle_form: forms.ModelForm | None
+    formsets: list[dict]
+    rol_form: RolCausaForm | None
+
+
+def _formulario_valido(completo: _FormularioContacto) -> bool:
+    valido = completo.form.is_valid()
+    if completo.detalle_form is not None:
+        valido = completo.detalle_form.is_valid() and valido
+    if completo.rol_form is not None:
+        valido = completo.rol_form.is_valid() and valido
+    for bloque in completo.formsets:
+        valido = bloque["formset"].is_valid() and valido
+    return valido
+
+
+def _guardar_contacto(
+    request,
+    completo: _FormularioContacto,
+    causa: Causa | None,
+) -> Contacto:
+    contacto = completo.form.save(commit=False)
+    contacto.actualizado_por = request.user
+    if contacto.pk is None:
+        contacto.creado_por = request.user
+    contacto.save()
+    if completo.detalle_form is not None:
+        detalle = completo.detalle_form.save(commit=False)
+        detalle.contacto = contacto
+        detalle.save()
+    for bloque in completo.formsets:
+        bloque["formset"].instance = contacto
+        bloque["formset"].save()
+    if completo.rol_form is not None:
+        assert causa is not None
+        CausaContacto.objects.get_or_create(
+            causa=causa,
+            contacto=contacto,
+            rol=completo.rol_form.cleaned_data["rol"],
+        )
+    return contacto
+
+
+def _destino_contacto(contacto: Contacto | None, causa: Causa | None) -> str:
+    if causa is not None:
+        return reverse("core:causa_detalle", args=[causa.pk])
+    if contacto is not None:
+        return reverse("contactos:detalle", args=[contacto.pk])
+    return reverse("contactos:lista")
+
+
 @login_required
 def formulario(request, pk: int | None = None):
     contacto = get_object_or_404(Contacto, pk=pk) if pk else None
-    if contacto is not None:
-        tipo = contacto.tipo
-    else:
-        tipo = (
-            request.POST.get("tipo") or request.GET.get("tipo") or TipoContacto.CLIENTE
-        )
-        if tipo not in TipoContacto.values:
-            tipo = TipoContacto.CLIENTE
+    causa = _causa_de_contexto(request)
+    modal = request.GET.get("modal") == "1"
+    tipo = _tipo_formulario(request, contacto)
 
     datos = request.POST or None
     form = ContactoForm(datos, instance=contacto)
     detalle_form, formsets = _formularios_para(tipo, contacto or Contacto(), datos)
+    completo = _FormularioContacto(
+        form=form,
+        detalle_form=detalle_form,
+        formsets=formsets,
+        rol_form=(
+            RolCausaForm(datos) if causa is not None and contacto is None else None
+        ),
+    )
 
+    if request.method == "POST" and _formulario_valido(completo):
+        contacto = _guardar_contacto(request, completo, causa)
+        messages.success(request, "Contacto guardado.")
+        destino = _destino_contacto(contacto, causa)
+        if modal and request.headers.get("HX-Request"):
+            respuesta = HttpResponse(status=204)
+            respuesta["HX-Redirect"] = destino
+            return respuesta
+        return redirect(destino)
     if request.method == "POST":
-        valido = form.is_valid()
-        if detalle_form is not None:
-            valido = detalle_form.is_valid() and valido
-        for bloque in formsets:
-            valido = bloque["formset"].is_valid() and valido
-
-        if valido:
-            contacto = form.save(commit=False)
-            contacto.actualizado_por = request.user
-            if contacto.pk is None:
-                contacto.creado_por = request.user
-            contacto.save()
-            if detalle_form is not None:
-                detalle = detalle_form.save(commit=False)
-                detalle.contacto = contacto
-                detalle.save()
-            for bloque in formsets:
-                bloque["formset"].instance = contacto
-                bloque["formset"].save()
-            messages.success(request, "Contacto guardado.")
-            return redirect("contactos:detalle", pk=contacto.pk)
         messages.error(request, "Revisá los datos del formulario.")
 
     contexto = {
-        "form": form,
-        "detalle_form": detalle_form,
-        "formsets": formsets,
+        "form": completo.form,
+        "detalle_form": completo.detalle_form,
+        "formsets": completo.formsets,
+        "rol_form": completo.rol_form,
         "contacto": contacto,
+        "causa": causa,
+        "modal": modal,
+        "accion": request.get_full_path(),
         "tipo": tipo,
         "titulo": "Editar contacto" if contacto else "Nuevo contacto",
-        "cancelar": reverse("contactos:detalle", args=[contacto.pk])
-        if contacto
-        else reverse("contactos:lista"),
+        "cancelar": _destino_contacto(contacto, causa),
     }
+    if modal and request.headers.get("HX-Request"):
+        return render(request, "contactos/_formulario_modal.html", contexto)
     return render(request, "contactos/formulario.html", contexto)
 
 

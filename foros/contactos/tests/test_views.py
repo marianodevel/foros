@@ -8,8 +8,17 @@ from django.urls import reverse
 from foros.contactos.constants import TipoContacto
 from foros.contactos.models import Contacto
 from foros.contactos.models import DatosCliente
+from foros.core.constants import TipoCausa
+from foros.core.models import Causa
+from foros.core.models import CausaContacto
+from foros.core.models import RolContacto
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def causa() -> Causa:
+    return Causa.objects.create(tipo=TipoCausa.JUDICIAL, numero="123/2026")
 
 
 def _datos_cliente(**cambios) -> dict[str, str]:
@@ -235,3 +244,107 @@ def test_crear_juzgado_con_secretaria(client, user) -> None:
     assert respuesta.status_code == HTTPStatus.FOUND
     juzgado = Contacto.objects.get(nombre="Juzgado Civil 1")
     assert juzgado.secretarias.get().nombre == "Secretaría 1"
+
+
+def test_formulario_modal_desde_causa(client, user, causa) -> None:
+    client.force_login(user)
+
+    respuesta = client.get(
+        reverse("contactos:crear"),
+        {"modal": "1", "causa": causa.pk},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert respuesta.status_code == HTTPStatus.OK
+    contenido = respuesta.content.decode()
+    assert "<html" not in contenido
+    assert "Rol en la causa" in contenido
+
+
+def test_crear_contacto_desde_causa_lo_vincula(client, user, causa) -> None:
+    rol = RolContacto.objects.create(nombre="Patrocinante")
+    client.force_login(user)
+    datos = _datos_cliente()
+    datos["rol"] = str(rol.pk)
+
+    respuesta = client.post(
+        reverse("contactos:crear") + f"?modal=1&causa={causa.pk}",
+        datos,
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert respuesta.status_code == HTTPStatus.NO_CONTENT
+    assert respuesta["HX-Redirect"] == reverse(
+        "core:causa_detalle",
+        args=[causa.pk],
+    )
+    contacto = Contacto.objects.get(nombre="Pérez, Juan")
+    assert CausaContacto.objects.filter(
+        causa=causa,
+        contacto=contacto,
+        rol=rol,
+    ).exists()
+
+
+def test_crear_contacto_desde_causa_exige_rol(client, user, causa) -> None:
+    client.force_login(user)
+
+    respuesta = client.post(
+        reverse("contactos:crear") + f"?modal=1&causa={causa.pk}",
+        _datos_cliente(),
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert respuesta.status_code == HTTPStatus.OK
+    assert not Contacto.objects.exists()
+    assert respuesta.context["rol_form"].errors
+
+
+def test_editar_contacto_desde_causa(client, user, causa) -> None:
+    contacto = Contacto.objects.create(
+        tipo=TipoContacto.CLIENTE,
+        nombre="Pérez, Juan",
+    )
+    DatosCliente.objects.create(contacto=contacto, dni="30111222")
+    client.force_login(user)
+
+    respuesta = client.post(
+        reverse("contactos:editar", args=[contacto.pk]) + f"?modal=1&causa={causa.pk}",
+        _datos_cliente(nombre="Pérez, Juan Carlos"),
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert respuesta.status_code == HTTPStatus.NO_CONTENT
+    assert respuesta["HX-Redirect"] == reverse(
+        "core:causa_detalle",
+        args=[causa.pk],
+    )
+    contacto.refresh_from_db()
+    assert contacto.nombre == "Pérez, Juan Carlos"
+
+
+def test_crear_contacto_desde_causa_sin_htmx_redirige(client, user, causa) -> None:
+    rol = RolContacto.objects.create(nombre="Patrocinante")
+    client.force_login(user)
+    datos = _datos_cliente()
+    datos["rol"] = str(rol.pk)
+
+    respuesta = client.post(
+        reverse("contactos:crear") + f"?modal=1&causa={causa.pk}",
+        datos,
+    )
+
+    assert respuesta.status_code == HTTPStatus.FOUND
+    assert respuesta["Location"] == reverse("core:causa_detalle", args=[causa.pk])
+
+
+def test_formulario_con_causa_inexistente_da_404(client, user) -> None:
+    client.force_login(user)
+
+    respuesta = client.get(
+        reverse("contactos:crear"),
+        {"modal": "1", "causa": "999999"},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert respuesta.status_code == HTTPStatus.NOT_FOUND

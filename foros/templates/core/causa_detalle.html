@@ -58,7 +58,17 @@
     <p>{{ causa.notas|linebreaksbr }}</p>
   {% endif %}
 
-  <h2 class="h5 mt-4">Contactos de la causa</h2>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4">
+    <h2 class="h5 mb-0">Contactos de la causa</h2>
+    <button class="btn btn-outline-primary btn-sm"
+            type="button"
+            hx-get="{% url 'contactos:crear' %}?modal=1&causa={{ causa.pk }}"
+            hx-target="#modal-contacto-body"
+            hx-swap="innerHTML"
+            hx-on::after-request="bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-contacto')).show()">
+      Nuevo contacto
+    </button>
+  </div>
   {% partialdef contactos inline %}
     <div id="contactos-causa">
       <div class="table-responsive">
@@ -78,6 +88,14 @@
                 <td>{{ vinculo.contacto.get_tipo_display }}</td>
                 <td>{{ vinculo.rol }}</td>
                 <td class="text-end">
+                  <button class="btn btn-sm btn-outline-secondary"
+                          type="button"
+                          hx-get="{% url 'contactos:editar' vinculo.contacto.pk %}?modal=1&causa={{ causa.pk }}"
+                          hx-target="#modal-contacto-body"
+                          hx-swap="innerHTML"
+                          hx-on::after-request="bootstrap.Modal.getOrCreateInstance(document.getElementById('modal-contacto')).show()">
+                    Editar
+                  </button>
                   <button class="btn btn-sm btn-outline-danger"
                           hx-post="{% url 'core:causa_contacto_quitar' causa.pk vinculo.pk %}"
                           hx-target="#contactos-causa"
@@ -145,3 +163,39 @@
     </table>
   </div>
 {% endblock content %}
+
+{% block modal %}
+  <div class="modal fade"
+       id="modal-contacto"
+       tabindex="-1"
+       aria-labelledby="modal-contacto-titulo"
+       aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="modal-contacto-titulo">Contacto</h2>
+          <button type="button"
+                  class="btn-close"
+                  data-bs-dismiss="modal"
+                  aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body" id="modal-contacto-body"></div>
+      </div>
+    </div>
+  </div>
+{% endblock modal %}
+
+{% block inline_javascript %}
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const modal = document.getElementById("modal-contacto");
+      const body = document.getElementById("modal-contacto-body");
+      if (!modal || !body) {
+        return;
+      }
+      modal.addEventListener("hidden.bs.modal", () => {
+        body.innerHTML = "";
+      });
+    });
+  </script>
+{% endblock inline_javascript %}
