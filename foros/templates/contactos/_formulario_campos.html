@@ -16,6 +16,12 @@
   </fieldset>
 {% endif %}
 
+{% if empleadoras %}
+  <datalist id="empleadoras-terceros">
+    {% for nombre in empleadoras %}<option value="{{ nombre }}"></option>{% endfor %}
+  </datalist>
+{% endif %}
+
 {% for bloque in formsets %}
   <fieldset class="mb-4">
     <legend class="h5">{{ bloque.titulo }}</legend>

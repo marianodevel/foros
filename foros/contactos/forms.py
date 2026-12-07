@@ -30,9 +30,47 @@ class ContactoForm(FormularioBase):
 
 
 class DatosClienteForm(FormularioBase):
+    empleadora_nombre = forms.CharField(
+        required=False,
+        label="Empleadora",
+        widget=forms.TextInput(
+            attrs={"list": "empleadoras-terceros", "autocomplete": "off"},
+        ),
+        help_text="Escribí el nombre; si no existe, se crea como tercero.",
+    )
+
     class Meta:
         model = DatosCliente
-        fields = ["dni", "cuil", "empleadora"]
+        fields = ["dni", "cuil"]
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and self.instance.empleadora_id:
+            self.initial["empleadora_nombre"] = self.instance.empleadora.nombre
+
+    def save(self, *, commit: bool = True):
+        detalle = super().save(commit=False)
+        nombre = (self.cleaned_data.get("empleadora_nombre") or "").strip()
+        if not nombre:
+            detalle.empleadora = None
+        else:
+            detalle.empleadora = (
+                Contacto.objects.filter(
+                    tipo=TipoContacto.TERCERO,
+                    nombre__iexact=nombre,
+                ).first()
+                or Contacto.objects.get_or_create(
+                    tipo=TipoContacto.TERCERO,
+                    nombre=nombre,
+                    defaults={
+                        "creado_por": self.usuario,
+                        "actualizado_por": self.usuario,
+                    },
+                )[0]
+            )
+        if commit:
+            detalle.save()
+        return detalle
 
 
 class DatosContraparteForm(FormularioBase):

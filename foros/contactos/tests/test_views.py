@@ -3,6 +3,7 @@ from __future__ import annotations
 from http import HTTPStatus
 
 import pytest
+from django import forms
 from django.urls import reverse
 
 from foros.contactos.constants import TipoContacto
@@ -29,7 +30,7 @@ def _datos_cliente(**cambios) -> dict[str, str]:
         "activo": "on",
         "dni": "30111222",
         "cuil": "",
-        "empleadora": "",
+        "empleadora_nombre": "",
         "domicilios-TOTAL_FORMS": "1",
         "domicilios-INITIAL_FORMS": "0",
         "domicilios-MIN_NUM_FORMS": "0",
@@ -112,6 +113,76 @@ def test_crear_cliente_con_detalle_y_domicilio(client, user) -> None:
     assert contacto.cliente.dni == "30111222"
     assert contacto.domicilios.get().calle == "San Martín"
     assert contacto.medios.get().valor == "2966-123456"
+
+
+def test_empleadora_es_un_campo_de_texto(client, user) -> None:
+    Contacto.objects.create(tipo=TipoContacto.TERCERO, nombre="ACME S.A.")
+    client.force_login(user)
+
+    respuesta = client.get(reverse("contactos:crear"))
+
+    formulario = respuesta.context["detalle_form"]
+    assert isinstance(formulario.fields["empleadora_nombre"].widget, forms.TextInput)
+    contenido = respuesta.content.decode()
+    assert 'name="empleadora_nombre"' in contenido
+    assert '<datalist id="empleadoras-terceros">' in contenido
+    assert "ACME S.A." in contenido
+
+
+def test_crear_cliente_crea_empleadora_desde_texto(client, user) -> None:
+    client.force_login(user)
+
+    respuesta = client.post(
+        reverse("contactos:crear"),
+        _datos_cliente(empleadora_nombre="ACME S.A."),
+    )
+
+    assert respuesta.status_code == HTTPStatus.FOUND
+    cliente = Contacto.objects.get(nombre="Pérez, Juan")
+    empleadora = Contacto.objects.get(
+        tipo=TipoContacto.TERCERO,
+        nombre="ACME S.A.",
+    )
+    assert cliente.cliente.empleadora == empleadora
+    assert empleadora.creado_por == user
+    assert empleadora.actualizado_por == user
+
+
+def test_crear_cliente_reutiliza_empleadora_existente(client, user) -> None:
+    empleadora = Contacto.objects.create(
+        tipo=TipoContacto.TERCERO,
+        nombre="ACME S.A.",
+    )
+    client.force_login(user)
+
+    respuesta = client.post(
+        reverse("contactos:crear"),
+        _datos_cliente(empleadora_nombre="acme s.a."),
+    )
+
+    assert respuesta.status_code == HTTPStatus.FOUND
+    cliente = Contacto.objects.get(nombre="Pérez, Juan")
+    assert cliente.cliente.empleadora == empleadora
+    assert Contacto.objects.filter(tipo=TipoContacto.TERCERO).count() == 1
+
+
+def test_editar_cliente_precarga_empleadora_como_texto(client, user) -> None:
+    empleadora = Contacto.objects.create(
+        tipo=TipoContacto.TERCERO,
+        nombre="ACME S.A.",
+    )
+    cliente = Contacto.objects.create(
+        tipo=TipoContacto.CLIENTE,
+        nombre="Pérez, Juan",
+    )
+    DatosCliente.objects.create(contacto=cliente, empleadora=empleadora)
+    client.force_login(user)
+
+    respuesta = client.get(reverse("contactos:editar", args=[cliente.pk]))
+
+    formulario = respuesta.context["detalle_form"]
+    assert formulario.initial["empleadora_nombre"] == "ACME S.A."
+    assert 'value="ACME S.A."' in respuesta.content.decode()
 
 
 def test_crear_sin_nombre_no_guarda(client, user) -> None:

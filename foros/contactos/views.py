@@ -82,7 +82,7 @@ def detalle(request, pk: int):
     return render(request, "contactos/detalle.html", {"contacto": contacto})
 
 
-def _formularios_para(tipo: str, contacto: Contacto, datos):
+def _formularios_para(tipo: str, contacto: Contacto, datos, usuario=None):
     detalle = contacto.detalle if contacto.pk else None
     formsets = [
         {
@@ -116,7 +116,10 @@ def _formularios_para(tipo: str, contacto: Contacto, datos):
                 ),
             },
         )
-    return detalle_form_para(tipo, datos, instance=detalle), formsets
+    return (
+        detalle_form_para(tipo, datos, instance=detalle, usuario=usuario),
+        formsets,
+    )
 
 
 def _causa_de_contexto(request) -> Causa | None:
@@ -134,6 +137,16 @@ def _tipo_formulario(request, contacto: Contacto | None) -> str:
         return contacto.tipo
     tipo = request.POST.get("tipo") or request.GET.get("tipo") or TipoContacto.CLIENTE
     return tipo if tipo in TipoContacto.values else TipoContacto.CLIENTE
+
+
+def _empleadoras_sugeridas(tipo: str):
+    if tipo != TipoContacto.CLIENTE:
+        return []
+    return (
+        Contacto.objects.filter(tipo=TipoContacto.TERCERO)
+        .order_by("nombre")
+        .values_list("nombre", flat=True)
+    )
 
 
 @dataclass
@@ -199,7 +212,12 @@ def formulario(request, pk: int | None = None):
 
     datos = request.POST or None
     form = ContactoForm(datos, instance=contacto)
-    detalle_form, formsets = _formularios_para(tipo, contacto or Contacto(), datos)
+    detalle_form, formsets = _formularios_para(
+        tipo,
+        contacto or Contacto(),
+        datos,
+        usuario=request.user,
+    )
     completo = _FormularioContacto(
         form=form,
         detalle_form=detalle_form,
@@ -231,6 +249,7 @@ def formulario(request, pk: int | None = None):
         "modal": modal,
         "accion": request.get_full_path(),
         "tipo": tipo,
+        "empleadoras": _empleadoras_sugeridas(tipo),
         "titulo": "Editar contacto" if contacto else "Nuevo contacto",
         "cancelar": _destino_contacto(contacto, causa),
     }
