@@ -128,6 +128,17 @@ def test_detalle_muestra_contactos(client, user, causa) -> None:
     contenido = respuesta.content.decode()
     assert "Gómez, Ana" in contenido
     assert "Patrocinante" in contenido
+    assert reverse("contactos:editar", args=[abogado.pk]) in contenido
+
+
+def test_detalle_ofrece_modal_para_contactos(client, user, causa) -> None:
+    client.force_login(user)
+
+    respuesta = client.get(reverse("core:causa_detalle", args=[causa.pk]))
+
+    contenido = respuesta.content.decode()
+    assert "Nuevo contacto" in contenido
+    assert 'id="modal-contacto"' in contenido
 
 
 def test_agregar_contacto_por_htmx(client, user, causa) -> None:
