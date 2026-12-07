@@ -62,6 +62,10 @@ class DatosClienteForm(FormularioBase):
                 or Contacto.objects.get_or_create(
                     tipo=TipoContacto.TERCERO,
                     nombre=nombre,
+                    defaults={
+                        "creado_por": self.usuario,
+                        "actualizado_por": self.usuario,
+                    },
                 )[0]
             )
         if commit:

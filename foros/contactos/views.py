@@ -82,7 +82,7 @@ def detalle(request, pk: int):
     return render(request, "contactos/detalle.html", {"contacto": contacto})
 
 
-def _formularios_para(tipo: str, contacto: Contacto, datos):
+def _formularios_para(tipo: str, contacto: Contacto, datos, usuario=None):
     detalle = contacto.detalle if contacto.pk else None
     formsets = [
         {
@@ -116,7 +116,10 @@ def _formularios_para(tipo: str, contacto: Contacto, datos):
                 ),
             },
         )
-    return detalle_form_para(tipo, datos, instance=detalle), formsets
+    return (
+        detalle_form_para(tipo, datos, instance=detalle, usuario=usuario),
+        formsets,
+    )
 
 
 def _causa_de_contexto(request) -> Causa | None:
@@ -209,7 +212,12 @@ def formulario(request, pk: int | None = None):
 
     datos = request.POST or None
     form = ContactoForm(datos, instance=contacto)
-    detalle_form, formsets = _formularios_para(tipo, contacto or Contacto(), datos)
+    detalle_form, formsets = _formularios_para(
+        tipo,
+        contacto or Contacto(),
+        datos,
+        usuario=request.user,
+    )
     completo = _FormularioContacto(
         form=form,
         detalle_form=detalle_form,

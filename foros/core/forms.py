@@ -18,8 +18,9 @@ from .models import SistemaExterno
 class FormularioBase(forms.ModelForm):
     """ModelForm con crispy sin etiqueta ``<form>`` propia."""
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args, usuario=None, **kwargs) -> None:
         super().__init__(*args, **kwargs)
+        self.usuario = usuario
         self.helper = FormHelper()
         self.helper.form_tag = False
         self.helper.label_class = "form-label"

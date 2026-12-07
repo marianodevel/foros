@@ -144,6 +144,8 @@ def test_crear_cliente_crea_empleadora_desde_texto(client, user) -> None:
         nombre="ACME S.A.",
     )
     assert cliente.cliente.empleadora == empleadora
+    assert empleadora.creado_por == user
+    assert empleadora.actualizado_por == user
 
 
 def test_crear_cliente_reutiliza_empleadora_existente(client, user) -> None:
