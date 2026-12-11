@@ -1,0 +1,70 @@
+<div id="agenda-dia" class="widget-body">
+  <div class="dia-nav">
+    <a class="dia-flecha"
+       href="{% url 'dashboard' %}?fecha={{ dia.anterior }}"
+       hx-get="{% url 'agenda:dia' %}?fecha={{ dia.anterior }}"
+       hx-target="#agenda-dia"
+       hx-swap="outerHTML"
+       hx-push-url="{% url 'dashboard' %}?fecha={{ dia.anterior }}"
+       aria-label="Día anterior">&larr;</a>
+    <div class="dia-fecha">
+      <span class="dia-fecha-texto">{{ dia.fecha|date:"l j \d\e F" }}</span>
+      {% if dia.es_hoy %}<span class="badge text-bg-light">Hoy</span>{% endif %}
+    </div>
+    <a class="dia-flecha"
+       href="{% url 'dashboard' %}?fecha={{ dia.siguiente }}"
+       hx-get="{% url 'agenda:dia' %}?fecha={{ dia.siguiente }}"
+       hx-target="#agenda-dia"
+       hx-swap="outerHTML"
+       hx-push-url="{% url 'dashboard' %}?fecha={{ dia.siguiente }}"
+       aria-label="Día siguiente">&rarr;</a>
+  </div>
+
+  {% if dia.actividades %}
+    <ul class="dia-list">
+      {% for actividad in dia.actividades %}
+        <li class="dia-item">
+          <span class="dia-hora">
+            {% if actividad.todo_el_dia %}
+              Todo el día
+            {% else %}
+              {{ actividad.inicio|date:"H:i" }}
+            {% endif %}
+          </span>
+          <div class="dia-cuerpo">
+            <div class="dia-titulo">
+              {% if actividad.tipo_registro == "evento" %}
+                <a href="{% url 'agenda:evento_detalle' actividad.pk %}">{{ actividad.titulo }}</a>
+              {% else %}
+                <a href="{% url 'agenda:cita_detalle' actividad.pk %}">{{ actividad.titulo }}</a>
+              {% endif %}
+            </div>
+            <div class="dia-meta">
+              {% if actividad.tipo_registro == "evento" %}
+                <span class="badge text-bg-light">{{ actividad.get_tipo_display }}</span>
+                <span class="dia-vinculo">{{ actividad.causa }}</span>
+              {% else %}
+                <span class="badge text-bg-light">Cita</span>
+                <span class="dia-vinculo">{{ actividad.contacto|default:actividad.lugar|default:"—" }}</span>
+              {% endif %}
+              <span class="dia-estado">{{ actividad.get_estado_display }}</span>
+            </div>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+    <a class="f-link dia-enlace"
+       href="{% url 'agenda:lista' %}?desde={{ dia.fecha|date:'Y-m-d' }}&hasta={{ dia.fecha|date:'Y-m-d' }}">
+      Ver en la agenda <i class="bi bi-arrow-right" aria-hidden="true"></i>
+    </a>
+  {% else %}
+    <div class="ph-state">
+      <i class="bi bi-calendar-x ph-icon" aria-hidden="true"></i>
+      <p>No hay actividades para este día.</p>
+      <div class="d-flex gap-2">
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'agenda:cita_crear' %}">Nueva cita</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'agenda:evento_crear' %}">Nuevo evento</a>
+      </div>
+    </div>
+  {% endif %}
+</div>

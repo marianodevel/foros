@@ -1,4 +1,4 @@
-"""Armado del mes para el calendario del dashboard."""
+"""Armado del calendario mensual y del día para el dashboard."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import calendar
 from datetime import date
 from datetime import datetime
 from datetime import timedelta
+from itertools import chain
 
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -78,4 +79,23 @@ def construir_mes(anio: int, mes: int, usuario) -> dict:
         "anterior": (primer_dia - timedelta(days=1)).strftime("%Y-%m"),
         "siguiente": (ultimo_dia + timedelta(days=1)).strftime("%Y-%m"),
         "semanas": semanas,
+    }
+
+
+def construir_dia(usuario, fecha: date) -> dict:
+    """Actividades de un día local, ordenadas, con navegación entre días."""
+    eventos = eventos_visibles(usuario).filter(
+        inicio__date=fecha,
+    ).select_related("causa")
+    citas = citas_visibles(usuario).filter(
+        inicio__date=fecha,
+    ).select_related("contacto")
+    actividades = sorted(chain(eventos, citas), key=lambda a: (a.inicio, a.pk))
+
+    return {
+        "fecha": fecha,
+        "es_hoy": fecha == timezone.localdate(),
+        "anterior": (fecha - timedelta(days=1)).isoformat(),
+        "siguiente": (fecha + timedelta(days=1)).isoformat(),
+        "actividades": actividades,
     }

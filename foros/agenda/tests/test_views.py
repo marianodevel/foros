@@ -493,3 +493,41 @@ def test_htmx_con_fechas_muestra_los_controles_actualizados(
     assert 'name="hasta"' in contenido
     assert '<option value="todas" selected' in contenido
     assert 'id="quitar-fechas"' in contenido
+
+
+def test_dia_anonimo_es_redirigido(client) -> None:
+    respuesta = client.get(reverse("agenda:dia"))
+
+    assert respuesta.status_code == 302  # noqa: PLR2004
+    assert reverse("account_login") in respuesta["Location"]
+
+
+def test_dia_muestra_solo_la_fecha_pedida(client, user, causa: Causa) -> None:
+    Evento.objects.create(causa=causa, titulo="Del día", inicio=_en_dias(1))
+    Evento.objects.create(causa=causa, titulo="Otro día", inicio=_en_dias(2))
+    client.force_login(user)
+    fecha = timezone.localtime(_en_dias(1)).date().isoformat()
+
+    contenido = client.get(
+        reverse("agenda:dia"),
+        {"fecha": fecha},
+    ).content.decode()
+
+    assert "Del día" in contenido
+    assert "Otro día" not in contenido
+
+
+def test_dia_con_fecha_invalida_muestra_hoy(client, user, causa: Causa) -> None:
+    Evento.objects.create(
+        causa=causa,
+        titulo="Reunión de hoy",
+        inicio=timezone.localtime(),
+    )
+    client.force_login(user)
+
+    contenido = client.get(
+        reverse("agenda:dia"),
+        {"fecha": "no-es-fecha"},
+    ).content.decode()
+
+    assert "Reunión de hoy" in contenido
