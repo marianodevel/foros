@@ -1076,17 +1076,10 @@ def dashboard(request):
     if valor_abierto.isdigit():
         expediente_abierto = int(valor_abierto)
 
-    expedientes = (
-        Expediente.objects.filter(usuario_asignado=usuario, origen="PRIVADO")
-        .prefetch_related(
-            Prefetch(
-                "movimientos",
-                queryset=_movimientos_ordenados().prefetch_related("documentos"),
-                to_attr="movimientos_ordenados",
-            ),
-        )
-        .order_by(F("fecha_ult_mov").desc(nulls_last=True), "-id")
-    )
+    expedientes = Expediente.objects.filter(
+        usuario_asignado=usuario,
+        origen="PRIVADO",
+    ).order_by(F("fecha_ult_mov").desc(nulls_last=True), "-id")
 
     return render(
         request,
@@ -1098,6 +1091,24 @@ def dashboard(request):
             "username": usuario,
             **_resumen_novedades(usuario),
         },
+    )
+
+
+@siped_login_required
+def fragmento_movimientos(request, pk):
+    """Movimientos de un expediente para la carga perezosa del acordeón."""
+    usuario = request.session.get("siped_username")
+    expediente = get_object_or_404(
+        Expediente,
+        pk=pk,
+        usuario_asignado=usuario,
+        origen="PRIVADO",
+    )
+    movimientos = _movimientos_ordenados(expediente).prefetch_related("documentos")
+    return render(
+        request,
+        "siped/components/_movimientos_expediente.html",
+        {"expediente": expediente, "movimientos": movimientos},
     )
 
 

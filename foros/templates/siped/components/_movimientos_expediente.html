@@ -1,0 +1,7 @@
+<div class="accordion-body">
+  {% for mov in movimientos %}
+    {% include 'siped/components/_movimiento.html' with mov=mov expediente=expediente %}
+  {% empty %}
+    <p class="text-muted mb-0">No se encontraron movimientos registrados para este expediente.</p>
+  {% endfor %}
+</div>

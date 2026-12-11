@@ -59,7 +59,7 @@
               </summary>
               <div class="mt-3">
                 {% for mov in novedad.movimientos_mostrados %}
-                  {% include 'siped/components/_movimiento.html' with mov=mov %}
+                  {% include 'siped/components/_movimiento.html' with mov=mov expediente=novedad.expediente %}
                 {% empty %}
                   <p class="text-muted mb-2">
                     No hay texto de movimiento disponible para esta novedad.

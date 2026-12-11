@@ -9,6 +9,11 @@ app_name = "siped"
 urlpatterns = [
     path("", views.indice, name="indice"),
     path("dashboard/", views.dashboard, name="dashboard"),
+    path(
+        "expedientes/<int:pk>/movimientos/",
+        views.fragmento_movimientos,
+        name="fragmento_movimientos",
+    ),
     path("sincronizar/", views.sincronizar, name="sincronizar"),
     path("login/", views.login_view, name="login"),
     path("logout/", views.logout_view, name="logout"),

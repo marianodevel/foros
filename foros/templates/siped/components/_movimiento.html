@@ -19,29 +19,37 @@
     {% if mov.tasa %}<span class="badge bg-warning text-dark">{{ mov.tasa }}</span>{% endif %}
     {% if mov.fecha_publicacion %}<span>Publicado: {{ mov.fecha_publicacion|date:"d/m/Y H:i" }}</span>{% endif %}
   </div>
-  <div class="mt-2">
-    {% for doc in mov.documentos.all %}
-      {% if not doc.es_consolidado %}
-        <a href="{% url 'siped:descargar_archivo' 'documentos' doc.nombre_original %}"
-           class="btn btn-sm btn-outline-danger m-1"
-           target="_blank"
-           rel="noopener"
-           title="{{ doc.nombre_original }}"
-           aria-label="Descargar PDF {{ doc.nombre_original }}">
-          <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF
-        </a>
-      {% endif %}
-    {% empty %}
+  {% with documentos=mov.documentos.all %}
+    <div class="mt-2">
+      {% for doc in documentos %}
+        {% if not doc.es_consolidado %}
+          <a href="{% url 'siped:descargar_archivo' 'documentos' doc.nombre_original %}"
+             class="btn btn-sm btn-outline-danger m-1"
+             target="_blank"
+             rel="noopener"
+             title="{{ doc.nombre_original }}"
+             aria-label="Descargar PDF {{ doc.nombre_original }}">
+            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF
+          </a>
+        {% endif %}
+      {% endfor %}
       {% if mov.link_escrito %}
         <a href="{{ mov.link_escrito }}"
-           class="btn btn-sm btn-outline-secondary"
+           class="btn btn-sm btn-outline-secondary m-1"
            target="_blank"
            rel="noopener">
           <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver en la intranet
         </a>
-      {% else %}
+      {% elif not documentos and expediente.link_detalle %}
+        <a href="{{ expediente.link_detalle }}"
+           class="btn btn-sm btn-outline-secondary m-1"
+           target="_blank"
+           rel="noopener">
+          <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver expediente en la intranet
+        </a>
+      {% elif not documentos %}
         <span class="badge bg-light text-muted border">Sin adjuntos</span>
       {% endif %}
-    {% endfor %}
-  </div>
+    </div>
+  {% endwith %}
 </div>
