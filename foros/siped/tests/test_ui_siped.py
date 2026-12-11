@@ -8,9 +8,11 @@ from http import HTTPStatus
 from unittest.mock import patch
 
 import pytest
+from django.core.files.base import ContentFile
 from django.urls import reverse
 from django.utils import timezone
 
+from foros.siped.models import DocumentoAdjunto
 from foros.siped.models import Expediente
 from foros.siped.models import Movimiento
 from foros.siped.models import NovedadSIPED
@@ -558,3 +560,95 @@ class TestCargaPerezosaExpedientes:
 
         assert respuesta.status_code == HTTPStatus.FOUND
         assert reverse("siped:login") in respuesta["Location"]
+
+
+URL_INTRANET_ESCRITO = "https://intranet/ver_escrito_detexp.php?esc_ide=abc"
+
+
+@pytest.fixture
+def documento_escrito(movimiento):
+    documento = DocumentoAdjunto(
+        movimiento=movimiento,
+        nombre_original="escrito.pdf",
+    )
+    documento.archivo.save("escrito.pdf", ContentFile(b"%PDF-1.4"))
+    return documento
+
+
+class TestAdjuntosMovimiento:
+    def _fragmento(self, cliente, expediente) -> str:
+        respuesta = cliente.get(
+            reverse("siped:fragmento_movimientos", args=[expediente.pk]),
+        )
+        return respuesta.content.decode()
+
+    def test_con_pdf_y_link_muestra_los_dos(
+        self,
+        cliente,
+        expediente,
+        movimiento,
+        documento_escrito,
+    ) -> None:
+        movimiento.link_escrito = URL_INTRANET_ESCRITO
+        movimiento.save(update_fields=["link_escrito"])
+
+        contenido = self._fragmento(cliente, expediente)
+
+        assert "escrito.pdf" in contenido
+        assert URL_INTRANET_ESCRITO in contenido
+        assert "Ver en la intranet" in contenido
+
+    def test_sin_pdf_con_link_muestra_el_link(
+        self,
+        cliente,
+        expediente,
+        movimiento,
+    ) -> None:
+        movimiento.link_escrito = URL_INTRANET_ESCRITO
+        movimiento.save(update_fields=["link_escrito"])
+
+        contenido = self._fragmento(cliente, expediente)
+
+        assert URL_INTRANET_ESCRITO in contenido
+        assert "Ver en la intranet" in contenido
+        assert "Sin adjuntos" not in contenido
+
+    def test_sin_pdf_ni_link_enlaza_el_expediente(
+        self,
+        cliente,
+        expediente,
+        movimiento,
+    ) -> None:
+        expediente.link_detalle = "https://intranet/detalle/1"
+        expediente.save(update_fields=["link_detalle"])
+
+        contenido = self._fragmento(cliente, expediente)
+
+        assert "https://intranet/detalle/1" in contenido
+        assert "Ver expediente en la intranet" in contenido
+        assert "Sin adjuntos" not in contenido
+
+    def test_sin_adjuntos_ni_links_muestra_sin_adjuntos(
+        self,
+        cliente,
+        expediente,
+        movimiento,
+    ) -> None:
+        contenido = self._fragmento(cliente, expediente)
+
+        assert "Sin adjuntos" in contenido
+
+    def test_novedades_enlazan_el_expediente_sin_adjuntos(
+        self,
+        cliente,
+        expediente,
+        novedad,
+        movimiento,
+    ) -> None:
+        expediente.link_detalle = "https://intranet/detalle/1"
+        expediente.save(update_fields=["link_detalle"])
+
+        contenido = cliente.get(reverse("siped:indice")).content.decode()
+
+        assert "https://intranet/detalle/1" in contenido
+        assert "Ver expediente en la intranet" in contenido

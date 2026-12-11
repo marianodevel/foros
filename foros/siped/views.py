@@ -1108,7 +1108,7 @@ def fragmento_movimientos(request, pk):
     return render(
         request,
         "siped/components/_movimientos_expediente.html",
-        {"movimientos": movimientos},
+        {"expediente": expediente, "movimientos": movimientos},
     )
 
 
