@@ -305,7 +305,6 @@ def _adelantar_fecha_ult_mov(expediente: Expediente) -> None:
         timezone.get_default_timezone(),
     ).date()
     if expediente.fecha_ult_mov is None or fecha_local > expediente.fecha_ult_mov:
-        Expediente.objects.filter(pk=expediente.pk).update(
-            fecha_ult_mov=fecha_local,
-        )
         expediente.fecha_ult_mov = fecha_local
+        # ``save`` dispara el espejo de la causa; un ``update`` lo saltearía.
+        expediente.save(update_fields=["fecha_ult_mov"])

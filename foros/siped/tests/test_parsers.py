@@ -202,3 +202,36 @@ class TestPaginaDocumento:
         assert datos["url_pdf_principal"].endswith(
             "/siped/agrega_plantilla/pdfabogado.php?id_escrito=2923034",
         )
+
+
+class TestParsearListaPublica:
+    def test_mapea_las_columnas_reales_de_la_intranet(self) -> None:
+        html = """
+        <table class="table-striped">
+          <tr>
+            <th>Expediente</th><th>Carátula</th><th>Partes</th><th>Estado</th>
+            <th>Fecha</th><th>Localidad</th><th>Dependencia</th>
+          </tr>
+          <tr>
+            <td><button onclick="ver_detalle.php?id=123">26896/2019</button></td>
+            <td>"CEBALLO MARILINA VANESA C/ CEBALLOS SEBASTIAN OMAR S/ ALIMENTOS"</td>
+            <td>16</td>
+            <td>PUBLICADO</td>
+            <td>28/05/2026</td>
+            <td>RIO GALLEGOS</td>
+            <td>JUZGADO DE PRIMERA INSTANCIA DE LA FAMILIA</td>
+          </tr>
+        </table>
+        """
+
+        filas = parsers.parsear_lista_publica(html)
+
+        assert len(filas) == 1
+        fila = filas[0]
+        assert fila["expediente"] == "26896/2019"
+        assert fila["partes_count"] == "16"
+        assert fila["estado"] == "PUBLICADO"
+        assert fila["fec_ult_mov"] == "28/05/2026"
+        assert fila["localidad"] == "RIO GALLEGOS"
+        assert fila["dependencia"] == "JUZGADO DE PRIMERA INSTANCIA DE LA FAMILIA"
+        assert fila["secretaria"] == ""

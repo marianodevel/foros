@@ -56,6 +56,79 @@ def test_filtro_por_numero(client, user, causa) -> None:
     assert "999/2025" not in contenido
 
 
+def test_filtro_por_estado_no_distingue_mayusculas(client, user, causa) -> None:
+    causa.estado = "PUBLICADO"
+    causa.save(update_fields=["estado"])
+    Causa.objects.create(
+        tipo=TipoCausa.JUDICIAL,
+        numero="999/2025",
+        estado="A DESPACHO",
+    )
+    client.force_login(user)
+
+    respuesta = client.get(reverse("core:causa_lista"), {"estado": "publicado"})
+
+    contenido = respuesta.content.decode()
+    assert "123/2024" in contenido
+    assert "999/2025" not in contenido
+
+
+def test_filtro_por_juzgado(client, user, causa) -> None:
+    juzgado = Contacto.objects.create(
+        tipo=TipoContacto.JUZGADO,
+        nombre="Juzgado Civil 1",
+    )
+    causa.juzgado = juzgado
+    causa.save(update_fields=["juzgado"])
+    Causa.objects.create(tipo=TipoCausa.JUDICIAL, numero="999/2025")
+    client.force_login(user)
+
+    respuesta = client.get(reverse("core:causa_lista"), {"juzgado": str(juzgado.pk)})
+
+    contenido = respuesta.content.decode()
+    assert "123/2024" in contenido
+    assert "999/2025" not in contenido
+
+
+def test_el_filtro_de_estado_ofrece_los_valores_reales(client, user, causa) -> None:
+    causa.estado = "PUBLICADO"
+    causa.save(update_fields=["estado"])
+    Causa.objects.create(
+        tipo=TipoCausa.JUDICIAL,
+        numero="999/2025",
+        estado="A DESPACHO",
+    )
+    client.force_login(user)
+
+    contenido = client.get(reverse("core:causa_lista")).content.decode()
+
+    assert '<select class="form-select" id="estado" name="estado">' in contenido
+    assert 'value="PUBLICADO"' in contenido
+    assert 'value="A DESPACHO"' in contenido
+    assert "En trámite" not in contenido
+    assert 'id="estados-causa-filtro"' not in contenido
+
+
+def test_el_filtro_de_juzgado_omite_los_que_no_tienen_causas(
+    client,
+    user,
+    causa,
+) -> None:
+    con_causas = Contacto.objects.create(
+        tipo=TipoContacto.JUZGADO,
+        nombre="Con causas",
+    )
+    Contacto.objects.create(tipo=TipoContacto.JUZGADO, nombre="Sin causas")
+    causa.juzgado = con_causas
+    causa.save(update_fields=["juzgado"])
+    client.force_login(user)
+
+    contenido = client.get(reverse("core:causa_lista")).content.decode()
+
+    assert "Con causas" in contenido
+    assert "Sin causas" not in contenido
+
+
 def test_filtro_solo_mias(client, user, causa) -> None:
     ajena = Causa.objects.create(tipo=TipoCausa.JUDICIAL, numero="999/2025")
     client.force_login(user)

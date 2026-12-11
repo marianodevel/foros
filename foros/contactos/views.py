@@ -83,14 +83,14 @@ def detalle(request, pk: int):
 
 
 def _formularios_para(tipo: str, contacto: Contacto, datos, usuario=None):
-    detalle = contacto.detalle if contacto.pk else None
+    detalle = contacto.detalle_de(tipo) if contacto.pk else None
     formsets = [
         {
             "titulo": "Domicilios",
             "formset": DomicilioFormSet(datos, instance=contacto, prefix="domicilios"),
         },
         {
-            "titulo": "Teléfonos, emails y domicilios electrónicos",
+            "titulo": "Teléfonos y emails",
             "formset": MedioContactoFormSet(datos, instance=contacto, prefix="medios"),
         },
     ]
@@ -133,9 +133,13 @@ def _causa_de_contexto(request) -> Causa | None:
 
 
 def _tipo_formulario(request, contacto: Contacto | None) -> str:
+    if request.method == "POST":
+        tipo = request.POST.get("tipo")
+        if tipo in TipoContacto.values:
+            return tipo
     if contacto is not None:
         return contacto.tipo
-    tipo = request.POST.get("tipo") or request.GET.get("tipo") or TipoContacto.CLIENTE
+    tipo = request.GET.get("tipo") or TipoContacto.CLIENTE
     return tipo if tipo in TipoContacto.values else TipoContacto.CLIENTE
 
 
@@ -279,6 +283,8 @@ def eliminar(request, pk: int):
 @require_POST
 def cambiar_estado(request, pk: int):
     contacto = get_object_or_404(Contacto, pk=pk)
+    if contacto.es_institucional:
+        raise Http404
     contacto.activo = not contacto.activo
     contacto.actualizado_por = request.user
     contacto.save(update_fields=["activo", "actualizado_por", "actualizado"])

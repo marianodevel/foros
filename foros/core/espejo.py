@@ -19,6 +19,7 @@ from foros.contactos.models import Secretaria
 from .constants import TipoCausa
 from .models import Causa
 from .models import CausaUsuario
+from .models import CuentaExterna
 from .models import SistemaExterno
 
 if TYPE_CHECKING:
@@ -36,6 +37,17 @@ def sistema_siped() -> SistemaExterno:
 
 
 def _juzgado(nombre: str | None) -> Contacto | None:
+    """Devuelve el juzgado tal como lo nombra SIPED, sin normalizar.
+
+    El origen tiene errores de nomenclatura: el mismo juzgado puede volver con
+    denominaciones distintas. Por ejemplo, el "civil uno" sin localidad llega
+    como ``JUZGADO DE PRIMERA INSTANCIA NRO. UNO EN LO CIVIL, COMERCIAL,
+    LABORAL Y DE MINERIA`` y también como ``JUZGADO PROVINCIAL DE PRIMERA
+    INSTANCIA NRO. UNO EN LO CIVIL, COMERCIAL, LABORAL, DE MINERIA Y DE
+    FAMILIA``. Se conservan como contactos separados a propósito: SIPED es el
+    dueño del dato y unificarlos por heurística podría mezclar juzgados de
+    distintas localidades. La duplicación se corrige aguas arriba, no acá.
+    """
     if not nombre or not nombre.strip():
         return None
     contacto, _ = Contacto.objects.get_or_create(
@@ -68,6 +80,7 @@ def espejar_expediente(expediente: Expediente) -> Causa:
             "numero": expediente.numero_expediente,
             "caratula": expediente.caratula,
             "estado": expediente.estado or "",
+            "fecha_ult_mov": expediente.fecha_ult_mov,
             "juzgado": juzgado,
             "secretaria": secretaria,
         },
@@ -82,3 +95,24 @@ def espejar_expediente(expediente: Expediente) -> Causa:
         CausaUsuario.objects.get_or_create(causa=causa, usuario=usuario)
 
     return causa
+
+
+def espejar_expedientes_de_cuenta(cuenta: CuentaExterna) -> int:
+    """Re-espeja los expedientes de SIPED asignados a una cuenta externa.
+
+    Permite completar los responsables de causas ya espejadas cuando la cuenta
+    se configura después de la primera importación. Es idempotente.
+    """
+    if not cuenta.activo or cuenta.sistema.codigo != CODIGO_SIPED:
+        return 0
+
+    from foros.siped.models import Expediente  # noqa: PLC0415
+
+    expedientes = Expediente.objects.filter(
+        usuario_asignado=cuenta.identificador,
+    )
+    total = 0
+    for expediente in expedientes.iterator():
+        espejar_expediente(expediente)
+        total += 1
+    return total

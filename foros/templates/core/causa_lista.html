@@ -13,6 +13,7 @@
         hx-target="#tabla-causas"
         hx-swap="innerHTML"
         hx-push-url="true"
+        hx-trigger="submit, change"
         role="search">
     <div class="col-sm-4">
       <label class="visually-hidden" for="q">Buscar por número o carátula</label>
@@ -25,16 +26,12 @@
     </div>
     <div class="col-sm-3">
       <label class="visually-hidden" for="estado">Estado</label>
-      <input class="form-control"
-             type="text"
-             id="estado"
-             name="estado"
-             value="{{ estado }}"
-             list="estados-causa-filtro"
-             placeholder="Estado" />
-      <datalist id="estados-causa-filtro">
-        {% for valor in estados %}<option value="{{ valor }}"></option>{% endfor %}
-      </datalist>
+      <select class="form-select" id="estado" name="estado">
+        <option value="">Todos los estados</option>
+        {% for valor in estados %}
+          <option value="{{ valor }}" {% if valor|lower == estado|lower %}selected{% endif %}>{{ valor }}</option>
+        {% endfor %}
+      </select>
     </div>
     <div class="col-sm-3">
       <label class="visually-hidden" for="juzgado">Juzgado</label>
@@ -56,6 +53,14 @@
         <label class="form-check-label" for="mias">Sólo mías</label>
       </div>
     </div>
+    <div class="col-sm-4">
+      <label class="visually-hidden" for="orden">Ordenar por</label>
+      <select class="form-select" id="orden" name="orden">
+        {% for valor, etiqueta in ordenes.items %}
+          <option value="{{ valor }}" {% if valor == orden %}selected{% endif %}>{{ etiqueta }}</option>
+        {% endfor %}
+      </select>
+    </div>
     <div class="col-12">
       <button class="btn btn-outline-secondary" type="submit">Filtrar</button>
     </div>
@@ -71,6 +76,7 @@
               <th scope="col">Carátula</th>
               <th scope="col">Estado</th>
               <th scope="col">Juzgado</th>
+              <th scope="col">Último movimiento</th>
               <th scope="col" class="text-end">Acciones</th>
             </tr>
           </thead>
@@ -84,6 +90,7 @@
                 <td>{{ causa.caratula|default:"—" }}</td>
                 <td>{{ causa.estado|default:"—" }}</td>
                 <td>{{ causa.juzgado.nombre|default:"—" }}</td>
+                <td>{{ causa.fecha_ult_mov|date:"d/m/Y"|default:"—" }}</td>
                 <td class="text-end">
                   <a class="btn btn-sm btn-outline-secondary"
                      href="{% url 'core:causa_editar' causa.pk %}">Editar</a>
@@ -91,7 +98,7 @@
               </tr>
             {% empty %}
               <tr>
-                <td colspan="5">No hay causas que coincidan con el filtro.</td>
+                <td colspan="6">No hay causas que coincidan con el filtro.</td>
               </tr>
             {% endfor %}
           </tbody>
