@@ -46,39 +46,14 @@
         </div>
       </div>
 
-      {# ── Recordatorios ── #}
+      {# ── Agenda del día ── #}
       <div class="col-12 col-lg-4">
         <div class="widget">
           <div class="widget-header">
-            <div class="widget-icon icon-rem"><i class="bi bi-bell" aria-hidden="true"></i></div>
-            <h2>Recordatorios</h2>
+            <div class="widget-icon icon-age"><i class="bi bi-calendar-check" aria-hidden="true"></i></div>
+            <h2>Agenda</h2>
           </div>
-          <div class="widget-body">
-            {% if recordatorios %}
-              <ul class="rem-list">
-                {% for r in recordatorios %}
-                  <li class="rem-item">
-                    <span class="rem-dot dot-{{ r.prioridad }}" aria-hidden="true"></span>
-                    <div>
-                      <div class="rem-text">{{ r.texto }}</div>
-                      <div class="rem-when">{{ r.fecha }}</div>
-                    </div>
-                  </li>
-                {% endfor %}
-              </ul>
-            {% else %}
-              <div class="ph-state">
-                <span class="ph-badge">Próximamente</span>
-                <i class="bi bi-bell-slash ph-icon" aria-hidden="true"></i>
-                <p>Vencimientos y audiencias<br />aparecerán aquí.</p>
-              </div>
-            {% endif %}
-          </div>
-          <div class="widget-footer">
-            <button type="button" class="btn btn-link btn-sm p-0 f-link f-muted" disabled>
-              + Agregar recordatorio
-            </button>
-          </div>
+          {% include "agenda/_dia.html" with dia=agenda_dia %}
         </div>
       </div>
 

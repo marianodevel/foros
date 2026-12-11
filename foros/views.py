@@ -3,9 +3,12 @@
 from django.contrib.auth.decorators import login_required
 from django.db.models import Max
 from django.shortcuts import render
+from django.utils import timezone
 
+from foros.agenda.calendario import construir_dia
 from foros.agenda.calendario import construir_mes
 from foros.agenda.calendario import mes_desde
+from foros.agenda.fechas import parsear_fecha
 from foros.siped.models import Expediente
 
 
@@ -39,10 +42,15 @@ def dashboard_view(request):
         expedientes_recientes = []
         total_expedientes = 0
 
+    fecha = parsear_fecha(request.GET.get("fecha")) or timezone.localdate()
+    mes = request.GET.get("mes")
+    if not mes and request.GET.get("fecha"):
+        mes = fecha.strftime("%Y-%m")
+
     context = {
-        "calendario": construir_mes(*mes_desde(request.GET.get("mes")), request.user),
+        "calendario": construir_mes(*mes_desde(mes), request.user),
+        "agenda_dia": construir_dia(request.user, fecha),
         "expedientes_recientes": expedientes_recientes,
         "total_expedientes": total_expedientes,
-        "recordatorios": [],  # placeholder — app Recordatorios pendiente
     }
     return render(request, "pages/dashboard.html", context)

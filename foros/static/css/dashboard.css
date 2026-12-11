@@ -146,7 +146,7 @@
   color: var(--f-accent);
 }
 
-.icon-rem {
+.icon-age {
   background: #fdf6e3;
   color: #a07820;
 }
@@ -246,56 +246,13 @@ a.cal-d {
   box-shadow: inset 0 -2px 0 var(--f-accent);
 }
 
-/* ── Recordatorios ── */
-.rem-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+/* ── Agenda del día ── */
+.dia-hora {
+  width: 4.2rem;
 }
 
-.rem-item {
-  display: flex;
-  gap: 0.75rem;
-  padding: 0.6rem 0;
-  border-bottom: 1px solid var(--f-border);
-  font-size: 0.85rem;
-  align-items: flex-start;
-}
-
-.rem-item:last-child {
-  border-bottom: none;
-}
-
-.rem-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-top: 0.35rem;
-  flex-shrink: 0;
-}
-
-.dot-urgent {
-  background: var(--f-danger);
-}
-
-.dot-normal {
-  background: var(--f-gold);
-}
-
-.dot-low {
-  background: var(--f-border);
-}
-
-.rem-text {
-  flex: 1;
-  color: var(--f-text);
-  line-height: 1.4;
-}
-
-.rem-when {
-  font-size: 0.72rem;
-  color: var(--f-muted);
-  margin-top: 2px;
+.dia-cuerpo {
+  min-width: 0;
 }
 
 /* ── Lista de expedientes ── */

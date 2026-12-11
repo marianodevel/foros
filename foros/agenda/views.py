@@ -16,6 +16,7 @@ from foros.core.permisos import causas_visibles
 from foros.core.permisos import citas_visibles
 from foros.core.permisos import eventos_visibles
 
+from .calendario import construir_dia
 from .calendario import construir_mes
 from .calendario import mes_desde
 from .constants import EstadoActividad
@@ -110,6 +111,17 @@ def agenda_lista(request):
     if request.headers.get("HX-Request"):
         return render(request, "agenda/lista.html#contenido", contexto)
     return render(request, "agenda/lista.html", contexto)
+
+
+@login_required
+def agenda_dia(request):
+    """Fragmento con las actividades del día para el widget del dashboard."""
+    fecha = parsear_fecha(request.GET.get("fecha")) or timezone.localdate()
+    return render(
+        request,
+        "agenda/_dia.html",
+        {"dia": construir_dia(request.user, fecha)},
+    )
 
 
 @login_required

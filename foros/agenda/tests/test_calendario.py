@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+from datetime import date
 from datetime import datetime
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
+from foros.agenda.calendario import construir_dia
 from foros.agenda.calendario import construir_mes
 from foros.agenda.calendario import mes_desde
 from foros.agenda.models import Cita
@@ -253,3 +257,143 @@ def test_calendario_actualiza_la_url_al_navegar_con_htmx(client, user) -> None:
 
     assert f'hx-push-url="{anterior}"' in contenido
     assert f'hx-push-url="{siguiente}"' in contenido
+
+
+def test_dia_mezcla_eventos_y_citas_y_ordena_por_hora(user, causa: Causa) -> None:
+    Evento.objects.create(
+        causa=causa,
+        titulo="Tarde",
+        inicio=_local(2026, 12, 10, hora=15),
+    )
+    Cita.objects.create(titulo="Mañana", inicio=_local(2026, 12, 10, hora=9))
+
+    dia = construir_dia(user, date(2026, 12, 10))
+
+    assert [actividad.titulo for actividad in dia["actividades"]] == [
+        "Mañana",
+        "Tarde",
+    ]
+    assert dia["fecha"] == date(2026, 12, 10)
+    assert dia["es_hoy"] is False
+    assert dia["anterior"] == "2026-12-09"
+    assert dia["siguiente"] == "2026-12-11"
+
+
+def test_dia_respeta_la_fecha_local(user, causa: Causa) -> None:
+    Evento.objects.create(
+        causa=causa,
+        titulo="Tarde",
+        inicio=_local(2026, 12, 2, hora=23),
+    )
+
+    assert len(construir_dia(user, date(2026, 12, 2))["actividades"]) == 1
+    assert construir_dia(user, date(2026, 12, 3))["actividades"] == []
+
+
+def test_dashboard_muestra_la_agenda_del_dia(client, user, causa: Causa) -> None:
+    hoy = timezone.localdate()
+    Evento.objects.create(
+        causa=causa,
+        titulo="Audiencia de hoy",
+        inicio=_local(hoy.year, hoy.month, hoy.day, hora=9),
+    )
+    Cita.objects.create(
+        titulo="Reunión de hoy",
+        inicio=_local(hoy.year, hoy.month, hoy.day, hora=15),
+    )
+    client.force_login(user)
+
+    contenido = client.get(reverse("dashboard")).content.decode()
+
+    assert 'id="agenda-dia"' in contenido
+    assert "Audiencia de hoy" in contenido
+    assert "Reunión de hoy" in contenido
+    assert 'class="btn-group btn-group-sm"' in contenido
+    assert "list-group-item" in contenido
+
+
+def test_dashboard_respeta_la_fecha_pedida(client, user, causa: Causa) -> None:
+    del_diez = Evento.objects.create(
+        causa=causa,
+        titulo="Evento del 10",
+        inicio=_local(2026, 12, 10, hora=9),
+    )
+    del_once = Evento.objects.create(
+        causa=causa,
+        titulo="Evento del 11",
+        inicio=_local(2026, 12, 11, hora=9),
+    )
+    client.force_login(user)
+
+    contenido = client.get(
+        reverse("dashboard"),
+        {"fecha": "2026-12-10"},
+    ).content.decode()
+
+    assert reverse("agenda:evento_detalle", args=[del_diez.pk]) in contenido
+    assert reverse("agenda:evento_detalle", args=[del_once.pk]) not in contenido
+
+
+def test_calendario_cambia_el_dia_del_widget(client, user) -> None:
+    client.force_login(user)
+
+    contenido = client.get(reverse("dashboard"), {"mes": "2026-12"}).content.decode()
+
+    assert reverse("agenda:dia") in contenido
+    assert 'hx-target="#agenda-dia"' in contenido
+
+
+def test_dashboard_muestra_el_estado_vacio_de_la_agenda(client, user) -> None:
+    client.force_login(user)
+
+    contenido = client.get(reverse("dashboard")).content.decode()
+
+    assert "No hay actividades para este día." in contenido
+
+
+def test_dia_marca_hoy_ayer_y_manana(user) -> None:
+    hoy = timezone.localdate()
+
+    assert construir_dia(user, hoy)["etiqueta"] == "HOY"
+    assert construir_dia(user, hoy - timedelta(days=1))["etiqueta"] == "AYER"
+    assert construir_dia(user, hoy + timedelta(days=1))["etiqueta"] == "MAÑANA"
+    assert construir_dia(user, hoy + timedelta(days=2))["etiqueta"] is None
+
+
+def test_encabezado_usa_la_fecha_en_espanol_capitalizada(client, user) -> None:
+    client.force_login(user)
+    esperado = date_format(timezone.localdate(), r"l j \d\e F").capitalize()
+
+    contenido = client.get(reverse("dashboard")).content.decode()
+
+    assert "HOY" in contenido
+    assert esperado in contenido
+
+
+def test_fragmento_dia_muestra_ayer_y_manana(client, user) -> None:
+    client.force_login(user)
+    hoy = timezone.localdate()
+
+    ayer = client.get(
+        reverse("agenda:dia"),
+        {"fecha": (hoy - timedelta(days=1)).isoformat()},
+    ).content.decode()
+    manana = client.get(
+        reverse("agenda:dia"),
+        {"fecha": (hoy + timedelta(days=1)).isoformat()},
+    ).content.decode()
+
+    assert "AYER" in ayer
+    assert "MAÑANA" in manana
+
+
+def test_encabezado_sigue_en_espanol_con_el_navegador_en_ingles(client, user) -> None:
+    client.force_login(user)
+    esperado = date_format(timezone.localdate(), r"l j \d\e F").capitalize()
+
+    contenido = client.get(
+        reverse("dashboard"),
+        headers={"accept-language": "en-US,en;q=0.9"},
+    ).content.decode()
+
+    assert esperado in contenido
