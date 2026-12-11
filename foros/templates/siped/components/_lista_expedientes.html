@@ -26,13 +26,12 @@
         </h2>
         <div id="collapse-{{ exp.id }}"
              class="accordion-collapse collapse {% if expediente_abierto == exp.id %}show{% endif %}"
-             aria-labelledby="heading-{{ exp.id }}">
+             aria-labelledby="heading-{{ exp.id }}"
+             hx-get="{% url 'siped:fragmento_movimientos' exp.id %}"
+             hx-trigger="intersect once"
+             hx-swap="innerHTML">
           <div class="accordion-body">
-            {% for mov in exp.movimientos_ordenados %}
-              {% include 'siped/components/_movimiento.html' with mov=mov %}
-            {% empty %}
-              <p class="text-muted mb-0">No se encontraron movimientos registrados para este expediente.</p>
-            {% endfor %}
+            <p class="text-muted mb-0">Cargando movimientos…</p>
           </div>
         </div>
       </div>

@@ -479,3 +479,82 @@ class TestExportacionMovimientos:
         assert contenido.index("EVENTO MAS RECIENTE") < contenido.index(
             "EVENTO MAS ANTIGUO",
         )
+
+
+class TestCargaPerezosaExpedientes:
+    def test_dashboard_no_renderiza_los_movimientos(
+        self,
+        cliente,
+        expediente,
+        movimiento,
+    ) -> None:
+        respuesta = cliente.get(reverse("siped:dashboard"))
+        contenido = respuesta.content.decode()
+
+        assert movimiento.descripcion not in contenido
+        assert (
+            reverse("siped:fragmento_movimientos", args=[expediente.pk]) in contenido
+        )
+        assert 'hx-trigger="intersect once"' in contenido
+
+    def test_fragmento_movimientos_renderiza_los_del_expediente(
+        self,
+        cliente,
+        expediente,
+        movimiento,
+    ) -> None:
+        respuesta = cliente.get(
+            reverse("siped:fragmento_movimientos", args=[expediente.pk]),
+        )
+
+        assert respuesta.status_code == HTTPStatus.OK
+        contenido = respuesta.content.decode()
+        assert movimiento.descripcion in contenido
+        assert movimiento.codigo_escrito in contenido
+
+    def test_fragmento_movimientos_no_expone_expedientes_ajenos(
+        self,
+        cliente,
+        expediente,
+    ) -> None:
+        ajeno = Expediente.objects.create(
+            usuario_asignado="otro",
+            numero_expediente="999/2024",
+            caratula="AJENO",
+        )
+
+        respuesta = cliente.get(
+            reverse("siped:fragmento_movimientos", args=[ajeno.pk]),
+        )
+
+        assert respuesta.status_code == HTTPStatus.NOT_FOUND
+
+    def test_fragmento_movimientos_excluye_expedientes_publicos(
+        self,
+        cliente,
+        expediente,
+    ) -> None:
+        publico = Expediente.objects.create(
+            usuario_asignado="abogado",
+            numero_expediente="888/2024",
+            caratula="PUBLICO",
+            origen="PUBLICO",
+        )
+
+        respuesta = cliente.get(
+            reverse("siped:fragmento_movimientos", args=[publico.pk]),
+        )
+
+        assert respuesta.status_code == HTTPStatus.NOT_FOUND
+
+    def test_fragmento_movimientos_exige_sesion_siped(
+        self,
+        client,
+        expediente,
+    ) -> None:
+        respuesta = client.get(
+            reverse("siped:fragmento_movimientos", args=[expediente.pk]),
+        )
+
+        assert respuesta.status_code == HTTPStatus.FOUND
+        assert reverse("siped:login") in respuesta["Location"]
