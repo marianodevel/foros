@@ -1,7 +1,7 @@
 """Vistas transversales al proyecto Foros (no pertenecen a ninguna app específica)."""
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Max
+from django.db.models import F
 from django.shortcuts import render
 from django.utils import timezone
 
@@ -24,21 +24,20 @@ def dashboard_view(request):
     A medida que se agreguen apps (Agenda, Recordatorios, Contactos),
     este view incorporará sus datos al contexto.
     """
-    # Expedientes SIPED: los 8 con actividad más reciente
-    try:
-        expedientes_recientes = (
-            Expediente.objects.filter(
-                usuario_asignado=request.user.username,
-                origen="PRIVADO",
-            )
-            .annotate(ultimo_mov=Max("movimientos__id"))
-            .order_by("-ultimo_mov")[:8]
-        )
-        total_expedientes = Expediente.objects.filter(
-            usuario_asignado=request.user.username,
+    # Los expedientes pertenecen al usuario de la intranet, que es el que
+    # queda guardado en la sesión al iniciar SIPED; no al usuario de Django.
+    usuario_siped = request.session.get("siped_username")
+    if usuario_siped:
+        expedientes = Expediente.objects.filter(
+            usuario_asignado=usuario_siped,
             origen="PRIVADO",
-        ).count()
-    except Exception:  # noqa: BLE001
+        )
+        total_expedientes = expedientes.count()
+        expedientes_recientes = expedientes.order_by(
+            F("fecha_ult_mov").desc(nulls_last=True),
+            "-id",
+        )[:8]
+    else:
         expedientes_recientes = []
         total_expedientes = 0
 
@@ -52,5 +51,6 @@ def dashboard_view(request):
         "agenda_dia": construir_dia(request.user, fecha),
         "expedientes_recientes": expedientes_recientes,
         "total_expedientes": total_expedientes,
+        "siped_conectado": bool(usuario_siped),
     }
     return render(request, "pages/dashboard.html", context)

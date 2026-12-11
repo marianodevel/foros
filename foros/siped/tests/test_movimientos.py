@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 from django.utils import timezone
 
+from foros.core.models import Causa
 from foros.siped import gestor_almacenamiento
 from foros.siped.models import Expediente
 from foros.siped.models import Movimiento
@@ -278,6 +279,21 @@ class TestFechaUltimoMovimiento:
 
         expediente.refresh_from_db()
         assert expediente.fecha_ult_mov == date(2026, 10, 27)
+
+    def test_actualiza_la_fecha_de_la_causa_espejada(self, expediente) -> None:
+        causa = Causa.objects.get(
+            sistema__codigo="siped",
+            referencia_externa=str(expediente.pk),
+        )
+
+        gestor_almacenamiento.guardar_movimientos_lote(
+            "abogado",
+            "123/2024",
+            [_movimiento()],
+        )
+
+        causa.refresh_from_db()
+        assert causa.fecha_ult_mov == date(2026, 10, 27)
 
     def test_nunca_retrocede_la_fecha(self, expediente) -> None:
         expediente.fecha_ult_mov = date(2026, 12, 1)

@@ -78,7 +78,12 @@
             {% else %}
               <div class="ph-state">
                 <i class="bi bi-folder ph-icon" aria-hidden="true"></i>
-                <p>Sincronice expedientes desde SIPED<br />para verlos aquí.</p>
+                {% if siped_conectado %}
+                  <p>Sincronice expedientes desde SIPED<br />para verlos aquí.</p>
+                {% else %}
+                  <p>Iniciá sesión en SIPED<br />para ver tus expedientes.</p>
+                  <a href="{% url 'siped:login' %}" class="f-link">Iniciar sesión</a>
+                {% endif %}
               </div>
             {% endif %}
           </div>
@@ -88,8 +93,8 @@
                 {{ total_expedientes }} expediente{{ total_expedientes|pluralize:"s" }}
               {% endif %}
             </span>
-            <a href="{% url 'siped:dashboard' %}" class="f-link">
-              Ver todos <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            <a href="{% url 'core:causa_lista' %}" class="f-link">
+              Ver todas <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </a>
           </div>
         </div>

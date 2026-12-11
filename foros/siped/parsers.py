@@ -421,16 +421,28 @@ def parsear_lista_publica(html_content: str) -> list[dict[str, str | None]]:
                         f"?id={exp_id}"
                     )
 
+            (
+                expediente,
+                caratula,
+                partes_count,
+                estado,
+                fecha,
+                localidad,
+                dependencia,
+                *resto,
+            ) = [columna.get_text(strip=True) for columna in columnas]
+
             expedientes.append(
                 {
                     "exp_id": exp_id,
-                    "expediente": columnas[0].get_text(strip=True),
-                    "caratula": columnas[1].get_text(strip=True),
-                    "partes_count": columnas[2].get_text(strip=True),
-                    "fecha_alta": columnas[3].get_text(strip=True),
-                    "localidad": columnas[4].get_text(strip=True),
-                    "dependencia": columnas[5].get_text(strip=True),
-                    "secretaria": columnas[6].get_text(strip=True),
+                    "expediente": expediente,
+                    "caratula": caratula,
+                    "partes_count": partes_count,
+                    "estado": estado,
+                    "fec_ult_mov": fecha,
+                    "localidad": localidad,
+                    "dependencia": dependencia,
+                    "secretaria": resto[0] if resto else "",
                     "link_detalle": urljoin(
                         constants.LISTA_EXPEDIENTES_URL,
                         link_detalle,
