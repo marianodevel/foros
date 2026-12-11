@@ -385,3 +385,15 @@ def test_fragmento_dia_muestra_ayer_y_manana(client, user) -> None:
 
     assert "AYER" in ayer
     assert "MAÑANA" in manana
+
+
+def test_encabezado_sigue_en_espanol_con_el_navegador_en_ingles(client, user) -> None:
+    client.force_login(user)
+    esperado = date_format(timezone.localdate(), r"l j \d\e F").capitalize()
+
+    contenido = client.get(
+        reverse("dashboard"),
+        headers={"accept-language": "en-US,en;q=0.9"},
+    ).content.decode()
+
+    assert esperado in contenido
