@@ -91,10 +91,13 @@ def construir_dia(usuario, fecha: date) -> dict:
         inicio__date=fecha,
     ).select_related("contacto")
     actividades = sorted(chain(eventos, citas), key=lambda a: (a.inicio, a.pk))
+    hoy = timezone.localdate()
+    diferencia = (fecha - hoy).days
 
     return {
         "fecha": fecha,
-        "es_hoy": fecha == timezone.localdate(),
+        "es_hoy": diferencia == 0,
+        "etiqueta": {0: "HOY", -1: "AYER", 1: "MAÑANA"}.get(diferencia),
         "anterior": (fecha - timedelta(days=1)).isoformat(),
         "siguiente": (fecha + timedelta(days=1)).isoformat(),
         "actividades": actividades,

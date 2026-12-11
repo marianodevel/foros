@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from datetime import date
 from datetime import datetime
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from foros.agenda.calendario import construir_dia
 from foros.agenda.calendario import construir_mes
@@ -306,6 +308,8 @@ def test_dashboard_muestra_la_agenda_del_dia(client, user, causa: Causa) -> None
     assert 'id="agenda-dia"' in contenido
     assert "Audiencia de hoy" in contenido
     assert "Reunión de hoy" in contenido
+    assert 'class="btn-group btn-group-sm"' in contenido
+    assert "list-group-item" in contenido
 
 
 def test_dashboard_respeta_la_fecha_pedida(client, user, causa: Causa) -> None:
@@ -345,3 +349,39 @@ def test_dashboard_muestra_el_estado_vacio_de_la_agenda(client, user) -> None:
     contenido = client.get(reverse("dashboard")).content.decode()
 
     assert "No hay actividades para este día." in contenido
+
+
+def test_dia_marca_hoy_ayer_y_manana(user) -> None:
+    hoy = timezone.localdate()
+
+    assert construir_dia(user, hoy)["etiqueta"] == "HOY"
+    assert construir_dia(user, hoy - timedelta(days=1))["etiqueta"] == "AYER"
+    assert construir_dia(user, hoy + timedelta(days=1))["etiqueta"] == "MAÑANA"
+    assert construir_dia(user, hoy + timedelta(days=2))["etiqueta"] is None
+
+
+def test_encabezado_usa_la_fecha_en_espanol_capitalizada(client, user) -> None:
+    client.force_login(user)
+    esperado = date_format(timezone.localdate(), r"l j \d\e F").capitalize()
+
+    contenido = client.get(reverse("dashboard")).content.decode()
+
+    assert "HOY" in contenido
+    assert esperado in contenido
+
+
+def test_fragmento_dia_muestra_ayer_y_manana(client, user) -> None:
+    client.force_login(user)
+    hoy = timezone.localdate()
+
+    ayer = client.get(
+        reverse("agenda:dia"),
+        {"fecha": (hoy - timedelta(days=1)).isoformat()},
+    ).content.decode()
+    manana = client.get(
+        reverse("agenda:dia"),
+        {"fecha": (hoy + timedelta(days=1)).isoformat()},
+    ).content.decode()
+
+    assert "AYER" in ayer
+    assert "MAÑANA" in manana
