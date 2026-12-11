@@ -5,8 +5,10 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.db import transaction
 
+from foros.contactos.constants import TIPOS_INSTITUCIONALES
 from foros.contactos.constants import TipoContacto
 from foros.contactos.constants import TipoDomicilio
+from foros.contactos.constants import TipoMedio
 from foros.contactos.models import Contacto
 from foros.contactos.models import DatosCliente
 from foros.contactos.models import DatosJuzgado
@@ -38,15 +40,17 @@ def test_detalle_de_tipo_incorrecto_es_invalido() -> None:
         detalle.full_clean()
 
 
-def test_contacto_rechaza_detalle_de_otro_tipo() -> None:
+def test_contacto_conserva_el_detalle_al_cambiar_de_tipo() -> None:
     cliente = Contacto.objects.create(tipo=TipoContacto.CLIENTE, nombre="Pérez, Juan")
     DatosCliente.objects.create(contacto=cliente, dni="30111222")
 
     cliente = Contacto.objects.get(pk=cliente.pk)
     cliente.tipo = TipoContacto.PERITO
+    cliente.full_clean()
+    cliente.save()
 
-    with pytest.raises(ValidationError):
-        cliente.full_clean()
+    assert cliente.detalle is None
+    assert DatosCliente.objects.filter(contacto=cliente).exists()
 
 
 def test_juzgado_no_admite_dos_denominaciones_iguales() -> None:
@@ -128,3 +132,49 @@ def test_contacto_inactivo_sigue_existiendo() -> None:
     )
 
     assert Contacto.objects.filter(pk=cliente.pk, activo=False).exists()
+
+
+@pytest.mark.parametrize("tipo", TIPOS_INSTITUCIONALES)
+def test_los_institucionales_siempre_quedan_activos(tipo) -> None:
+    contacto = Contacto.objects.create(
+        tipo=tipo,
+        nombre=f"Institución {tipo}",
+        activo=False,
+    )
+
+    contacto.refresh_from_db()
+    assert contacto.activo is True
+
+
+def test_la_base_no_permite_desactivar_un_institucional() -> None:
+    juzgado = Contacto.objects.create(
+        tipo=TipoContacto.JUZGADO,
+        nombre="Juzgado 1",
+    )
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Contacto.objects.filter(pk=juzgado.pk).update(activo=False)
+
+
+def test_los_domicilios_electronicos_son_domicilios() -> None:
+    assert TipoDomicilio.ELECTRONICO in TipoDomicilio.values
+    assert "domicilio_electronico" not in TipoMedio.values
+
+
+def test_un_contacto_puede_tener_varios_domicilios_y_medios() -> None:
+    cliente = Contacto.objects.create(tipo=TipoContacto.CLIENTE, nombre="Pérez, Juan")
+    Domicilio.objects.create(contacto=cliente, calle="San Martín", numero="123")
+    Domicilio.objects.create(
+        contacto=cliente,
+        tipo=TipoDomicilio.ELECTRONICO,
+        calle="DNI 30.111.222",
+    )
+    MedioContacto.objects.create(contacto=cliente, tipo=TipoMedio.TELEFONO, valor="123")
+    MedioContacto.objects.create(
+        contacto=cliente,
+        tipo=TipoMedio.EMAIL,
+        valor="juan@example.com",
+    )
+
+    assert cliente.domicilios.count() == 2  # noqa: PLR2004
+    assert cliente.medios.count() == 2  # noqa: PLR2004

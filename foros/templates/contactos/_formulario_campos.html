@@ -26,10 +26,52 @@
   <fieldset class="mb-4">
     <legend class="h5">{{ bloque.titulo }}</legend>
     {{ bloque.formset.management_form }}
-    {% for formset_form in bloque.formset %}
+    <div id="{{ bloque.formset.prefix }}-filas">
+      {% for formset_form in bloque.formset %}
+        <div class="border rounded p-3 mb-2">
+          {% crispy formset_form %}
+        </div>
+      {% endfor %}
+    </div>
+    <template id="{{ bloque.formset.prefix }}-formulario-vacio">
       <div class="border rounded p-3 mb-2">
-        {% crispy formset_form %}
+        {% crispy bloque.formset.empty_form %}
       </div>
-    {% endfor %}
+    </template>
+    <button type="button"
+            class="btn btn-sm btn-outline-secondary"
+            data-agregar-formset
+            data-filas="{{ bloque.formset.prefix }}-filas"
+            data-plantilla="{{ bloque.formset.prefix }}-formulario-vacio"
+            data-total="id_{{ bloque.formset.prefix }}-TOTAL_FORMS">
+      Agregar otro
+    </button>
   </fieldset>
 {% endfor %}
+
+<script>
+  (function () {
+    document.querySelectorAll("[data-agregar-formset]").forEach(function (boton) {
+      boton.addEventListener("click", function () {
+        var filas = document.getElementById(boton.dataset.filas);
+        var plantilla = document.getElementById(boton.dataset.plantilla);
+        var total = document.getElementById(boton.dataset.total);
+        if (!filas || !plantilla || !total) {
+          return;
+        }
+        var indice = parseInt(total.value, 10);
+        var contenedor = document.createElement("div");
+        contenedor.innerHTML = plantilla.innerHTML.replaceAll(
+          "__prefix__",
+          String(indice),
+        );
+        var fila = contenedor.firstElementChild;
+        if (!fila) {
+          return;
+        }
+        filas.appendChild(fila);
+        total.value = String(indice + 1);
+      });
+    });
+  })();
+</script>

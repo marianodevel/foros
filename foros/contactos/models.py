@@ -37,15 +37,33 @@ class Contacto(RegistroAuditado):
                 condition=models.Q(tipo__in=TIPOS_INSTITUCIONALES),
                 name="contacto_institucional_nombre_unico",
             ),
+            models.CheckConstraint(
+                condition=models.Q(activo=True)
+                | ~models.Q(tipo__in=TIPOS_INSTITUCIONALES),
+                name="contacto_institucional_siempre_activo",
+            ),
         ]
 
     def __str__(self) -> str:
         return f"{self.nombre} ({self.get_tipo_display()})"
 
     @property
-    def detalle(self) -> DetalleContacto | None:
-        """Devuelve el detalle que corresponde al tipo, si ya existe."""
-        relacion = RELACIONES_DETALLE.get(self.tipo)
+    def es_institucional(self) -> bool:
+        """Los contactos institucionales no se dan de baja lógica."""
+        return self.tipo in TIPOS_INSTITUCIONALES
+
+    def save(self, *args, **kwargs) -> None:
+        if self.es_institucional:
+            self.activo = True
+        super().save(*args, **kwargs)
+
+    def detalle_de(self, tipo: str) -> DetalleContacto | None:
+        """Devuelve el detalle del tipo indicado, si existe.
+
+        Al cambiar el tipo de un contacto se conserva el detalle anterior por
+        si se vuelve a ese tipo; sólo se muestra y edita el detalle actual.
+        """
+        relacion = RELACIONES_DETALLE.get(tipo)
         if relacion is None:
             return None
         try:
@@ -53,22 +71,10 @@ class Contacto(RegistroAuditado):
         except models.ObjectDoesNotExist:
             return None
 
-    def clean(self) -> None:
-        super().clean()
-        for tipo, relacion in RELACIONES_DETALLE.items():
-            if tipo != self.tipo and hasattr(self, relacion):
-                raise ValidationError(
-                    {
-                        "tipo": _(
-                            "El contacto tiene datos de %(otro)s y no puede "
-                            "cambiar a %(nuevo)s.",
-                        )
-                        % {
-                            "otro": TipoContacto(tipo).label,
-                            "nuevo": self.get_tipo_display(),
-                        },
-                    },
-                )
+    @property
+    def detalle(self) -> DetalleContacto | None:
+        """Devuelve el detalle que corresponde al tipo actual, si ya existe."""
+        return self.detalle_de(self.tipo)
 
 
 RELACIONES_DETALLE: dict[str, str] = {
@@ -194,7 +200,7 @@ class Domicilio(models.Model):
         choices=TipoDomicilio.choices,
         default=TipoDomicilio.REAL,
     )
-    calle = models.CharField(_("calle"), max_length=255)
+    calle = models.CharField(_("dirección"), max_length=255)
     numero = models.CharField(_("número"), max_length=20, blank=True)
     piso = models.CharField(_("piso"), max_length=10, blank=True)
     departamento = models.CharField(_("departamento"), max_length=10, blank=True)

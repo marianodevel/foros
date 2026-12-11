@@ -20,13 +20,8 @@ from .models import Secretaria
 class ContactoForm(FormularioBase):
     class Meta:
         model = Contacto
-        fields = ["tipo", "nombre", "notas", "activo"]
+        fields = ["tipo", "nombre", "notas"]
         widgets = {"notas": forms.Textarea(attrs={"rows": 3})}
-
-    def __init__(self, *args, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        if self.instance.pk:
-            self.fields["tipo"].disabled = True
 
 
 class DatosClienteForm(FormularioBase):

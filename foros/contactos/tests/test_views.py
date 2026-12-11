@@ -115,6 +115,52 @@ def test_crear_cliente_con_detalle_y_domicilio(client, user) -> None:
     assert contacto.medios.get().valor == "2966-123456"
 
 
+def test_contacto_admite_varios_domicilios(client, user) -> None:
+    client.force_login(user)
+    datos = _datos_cliente()
+    datos.update(
+        {
+            "domicilios-TOTAL_FORMS": "2",
+            "domicilios-1-tipo": "electronico",
+            "domicilios-1-calle": "DNI 30.111.222",
+            "domicilios-1-numero": "",
+            "domicilios-1-piso": "",
+            "domicilios-1-departamento": "",
+            "domicilios-1-localidad": "",
+            "domicilios-1-provincia": "",
+            "domicilios-1-codigo_postal": "",
+        },
+    )
+
+    respuesta = client.post(reverse("contactos:crear"), datos)
+
+    assert respuesta.status_code == HTTPStatus.FOUND
+    contacto = Contacto.objects.get(nombre="Pérez, Juan")
+    assert contacto.domicilios.count() == 2  # noqa: PLR2004
+    electronico = contacto.domicilios.get(tipo="electronico")
+    assert electronico.calle == "DNI 30.111.222"
+
+
+def test_contacto_admite_varios_medios(client, user) -> None:
+    client.force_login(user)
+    datos = _datos_cliente()
+    datos.update(
+        {
+            "medios-TOTAL_FORMS": "2",
+            "medios-1-tipo": "email",
+            "medios-1-valor": "juan@example.com",
+            "medios-1-etiqueta": "particular",
+        },
+    )
+
+    respuesta = client.post(reverse("contactos:crear"), datos)
+
+    assert respuesta.status_code == HTTPStatus.FOUND
+    contacto = Contacto.objects.get(nombre="Pérez, Juan")
+    assert contacto.medios.count() == 2  # noqa: PLR2004
+    assert contacto.medios.filter(tipo="email").get().valor == "juan@example.com"
+
+
 def test_empleadora_es_un_campo_de_texto(client, user) -> None:
     Contacto.objects.create(tipo=TipoContacto.TERCERO, nombre="ACME S.A.")
     client.force_login(user)
@@ -237,6 +283,59 @@ def test_desactivar_contacto(client, user) -> None:
 
     contacto.refresh_from_db()
     assert contacto.activo is False
+
+
+def test_no_se_puede_desactivar_un_juzgado(client, user) -> None:
+    juzgado = Contacto.objects.create(
+        tipo=TipoContacto.JUZGADO,
+        nombre="Juzgado Civil 1",
+    )
+    client.force_login(user)
+
+    respuesta = client.post(reverse("contactos:cambiar_estado", args=[juzgado.pk]))
+
+    assert respuesta.status_code == HTTPStatus.NOT_FOUND
+    juzgado.refresh_from_db()
+    assert juzgado.activo is True
+
+
+def test_el_formulario_de_juzgado_no_ofrece_activo(client, user) -> None:
+    juzgado = Contacto.objects.create(
+        tipo=TipoContacto.JUZGADO,
+        nombre="Juzgado Civil 1",
+    )
+    client.force_login(user)
+
+    respuesta = client.get(reverse("contactos:editar", args=[juzgado.pk]))
+
+    assert respuesta.status_code == HTTPStatus.OK
+    assert 'name="activo"' not in respuesta.content.decode()
+
+
+def test_editar_contacto_permite_cambiar_el_tipo(client, user) -> None:
+    contacto = Contacto.objects.create(
+        tipo=TipoContacto.CLIENTE,
+        nombre="Pérez, Juan",
+    )
+    DatosCliente.objects.create(contacto=contacto, dni="30111222")
+    client.force_login(user)
+
+    respuesta = client.post(
+        reverse("contactos:editar", args=[contacto.pk]),
+        _datos_cliente(tipo=TipoContacto.PERITO, especialidad="Civil"),
+    )
+
+    assert respuesta.status_code == HTTPStatus.FOUND
+    contacto.refresh_from_db()
+    assert contacto.tipo == TipoContacto.PERITO
+    assert contacto.perito.especialidad == "Civil"
+    assert DatosCliente.objects.filter(contacto=contacto).exists()
+
+    detalle = client.get(
+        reverse("contactos:detalle", args=[contacto.pk]),
+    ).content.decode()
+    assert "30111222" not in detalle
+    assert "Civil" in detalle
 
 
 def test_formulario_de_juzgado_ofrece_secretarias(client, user) -> None:

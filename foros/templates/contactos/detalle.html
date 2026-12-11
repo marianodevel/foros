@@ -7,21 +7,23 @@
     <h1 class="h3 mb-0">
       {{ contacto.nombre }}
       <span class="text-body-secondary fs-6">{{ contacto.get_tipo_display }}</span>
-      {% if not contacto.activo %}<span class="badge text-bg-secondary">Inactivo</span>{% endif %}
+      {% if not contacto.es_institucional and not contacto.activo %}<span class="badge text-bg-secondary">Inactivo</span>{% endif %}
     </h1>
     <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-outline-secondary" href="{% url 'contactos:editar' contacto.pk %}">Editar</a>
-      <form method="post" action="{% url 'contactos:cambiar_estado' contacto.pk %}">
-        {% csrf_token %}
-        <button class="btn btn-outline-secondary" type="submit">
-          {% if contacto.activo %}Desactivar{% else %}Activar{% endif %}
-        </button>
-      </form>
+      {% if not contacto.es_institucional %}
+        <form method="post" action="{% url 'contactos:cambiar_estado' contacto.pk %}">
+          {% csrf_token %}
+          <button class="btn btn-outline-secondary" type="submit">
+            {% if contacto.activo %}Desactivar{% else %}Activar{% endif %}
+          </button>
+        </form>
+      {% endif %}
       <a class="btn btn-outline-danger" href="{% url 'contactos:eliminar' contacto.pk %}">Eliminar</a>
     </div>
   </div>
 
-  {% if contacto.cliente %}
+  {% if contacto.tipo == "cliente" and contacto.cliente %}
     <dl class="row">
       <dt class="col-sm-3">DNI</dt>
       <dd class="col-sm-9">{{ contacto.cliente.dni|default:"—" }}</dd>
@@ -38,14 +40,14 @@
     </dl>
   {% endif %}
 
-  {% if contacto.contraparte %}
+  {% if contacto.tipo == "contraparte" and contacto.contraparte %}
     <dl class="row">
       <dt class="col-sm-3">DNI</dt>
       <dd class="col-sm-9">{{ contacto.contraparte.dni|default:"—" }}</dd>
     </dl>
   {% endif %}
 
-  {% if contacto.juzgado %}
+  {% if contacto.tipo == "juzgado" and contacto.juzgado %}
     <dl class="row">
       <dt class="col-sm-3">Instancia</dt>
       <dd class="col-sm-9">{{ contacto.juzgado.instancia|default:"—" }}</dd>
@@ -54,7 +56,7 @@
     </dl>
   {% endif %}
 
-  {% if contacto.perito %}
+  {% if contacto.tipo == "perito" and contacto.perito %}
     <dl class="row">
       <dt class="col-sm-3">Especialidad</dt>
       <dd class="col-sm-9">{{ contacto.perito.especialidad|default:"—" }}</dd>
@@ -80,7 +82,7 @@
     {% endfor %}
   </ul>
 
-  <h2 class="h5">Teléfonos, emails y domicilios electrónicos</h2>
+  <h2 class="h5">Teléfonos y emails</h2>
   <ul class="list-group mb-4">
     {% for medio in contacto.medios.all %}
       <li class="list-group-item">

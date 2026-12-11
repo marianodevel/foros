@@ -22,9 +22,9 @@ class TipoDomicilio(models.TextChoices):
     REAL = "real", "Real"
     CONSTITUIDO = "constituido", "Constituido"
     LABORAL = "laboral", "Laboral"
+    ELECTRONICO = "electronico", "Electrónico"
 
 
 class TipoMedio(models.TextChoices):
     TELEFONO = "telefono", "Teléfono"
     EMAIL = "email", "Email"
-    DOMICILIO_ELECTRONICO = "domicilio_electronico", "Domicilio electrónico"
