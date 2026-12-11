@@ -123,6 +123,14 @@ class Causa(RegistroAuditado):
     numero = models.CharField(_("número"), max_length=100, db_index=True)
     caratula = models.CharField(_("carátula"), max_length=255, blank=True)
     estado = models.CharField(_("estado"), max_length=100, blank=True)
+    fecha_ult_mov = models.DateField(
+        _("último movimiento"),
+        null=True,
+        blank=True,
+        db_index=True,
+        editable=False,
+        help_text=_("Fecha del último movimiento informada por el sistema externo."),
+    )
     notas = models.TextField(_("notas"), blank=True)
     sistema = models.ForeignKey(
         SistemaExterno,

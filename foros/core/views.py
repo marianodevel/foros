@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import F
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
@@ -24,10 +25,36 @@ from .permisos import causas_visibles
 
 POR_PAGINA = 20
 
+ORDEN_DEFECTO = "movimiento_desc"
+# clave: (etiqueta para el selector, campos de ``order_by``)
+ORDENES = {
+    "movimiento_desc": (
+        "Último movimiento (más reciente)",
+        (F("fecha_ult_mov").desc(nulls_last=True), "-pk"),
+    ),
+    "movimiento_asc": (
+        "Último movimiento (más antiguo)",
+        (F("fecha_ult_mov").asc(nulls_last=True), "pk"),
+    ),
+    "numero_asc": ("Número (A-Z)", ("numero", "pk")),
+    "numero_desc": ("Número (Z-A)", ("-numero", "-pk")),
+    "caratula_asc": ("Carátula (A-Z)", ("caratula", "pk")),
+    "caratula_desc": ("Carátula (Z-A)", ("-caratula", "-pk")),
+    "estado_asc": ("Estado (A-Z)", ("estado", "pk")),
+    "actualizado_desc": ("Actualización (más reciente)", ("-actualizado", "-pk")),
+}
+
+
+def _ordenar_causas(causas, orden: str):
+    """Aplica un orden de la lista blanca, con desempate estable."""
+    _, campos = ORDENES.get(orden, ORDENES[ORDEN_DEFECTO])
+    return causas.order_by(*campos)
+
 
 @login_required
 def causa_lista(request):
-    causas = causas_visibles(request.user).select_related(
+    visibles = causas_visibles(request.user)
+    causas = visibles.select_related(
         "sistema",
         "juzgado",
         "organismo",
@@ -36,18 +63,22 @@ def causa_lista(request):
     estado = request.GET.get("estado", "").strip()
     juzgado_id = request.GET.get("juzgado", "").strip()
     solo_mias = request.GET.get("mias") == "1"
+    orden = request.GET.get("orden", ORDEN_DEFECTO)
+    if orden not in ORDENES:
+        orden = ORDEN_DEFECTO
 
     if busqueda:
         causas = causas.filter(
             Q(numero__icontains=busqueda) | Q(caratula__icontains=busqueda),
         )
     if estado:
-        causas = causas.filter(estado=estado)
+        causas = causas.filter(estado__iexact=estado)
     if juzgado_id.isdigit():
         causas = causas.filter(juzgado_id=int(juzgado_id))
     if solo_mias:
         causas = causas.filter(usuarios__usuario=request.user).distinct()
 
+    causas = _ordenar_causas(causas, orden)
     pagina = Paginator(causas, POR_PAGINA).get_page(request.GET.get("page"))
     contexto = {
         "pagina": pagina,
@@ -55,8 +86,23 @@ def causa_lista(request):
         "estado": estado,
         "juzgado": juzgado_id,
         "mias": solo_mias,
-        "estados": EstadoCausa.values,
-        "juzgados": Contacto.objects.filter(tipo=TipoContacto.JUZGADO, activo=True),
+        "orden": orden,
+        "ordenes": {clave: etiqueta for clave, (etiqueta, _) in ORDENES.items()},
+        "estados": (
+            visibles.exclude(estado="")
+            .order_by("estado")
+            .values_list("estado", flat=True)
+            .distinct()
+        ),
+        # El filtro refleja los nombres tal como llegan de SIPED. Por eso puede
+        # mostrar dos "civil uno" (ver ``espejo._juzgado``): es una
+        # inconsistencia de nomenclatura del origen y se conserva a propósito.
+        "juzgados": Contacto.objects.filter(
+            tipo=TipoContacto.JUZGADO,
+            causas_juzgado__in=visibles,
+        )
+        .distinct()
+        .order_by("nombre"),
     }
     if request.headers.get("HX-Request"):
         return render(request, "core/causa_lista.html#tabla", contexto)
