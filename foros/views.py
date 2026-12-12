@@ -9,7 +9,7 @@ from foros.agenda.calendario import construir_dia
 from foros.agenda.calendario import construir_mes
 from foros.agenda.calendario import mes_desde
 from foros.agenda.fechas import parsear_fecha
-from foros.siped.models import Expediente
+from foros.core.permisos import causas_visibles
 
 
 @login_required
@@ -17,29 +17,17 @@ def dashboard_view(request):
     """
     Dashboard general del estudio. Agrega información de todas las apps
     del proyecto en una vista unificada de estado operativo.
-
-    Actualmente muestra:
-    - Expedientes privados de SIPED más recientemente actualizados.
-
-    A medida que se agreguen apps (Agenda, Recordatorios, Contactos),
-    este view incorporará sus datos al contexto.
     """
-    # Los expedientes pertenecen al usuario de la intranet, que es el que
-    # queda guardado en la sesión al iniciar SIPED; no al usuario de Django.
     usuario_siped = request.session.get("siped_username")
-    if usuario_siped:
-        expedientes = Expediente.objects.filter(
-            usuario_asignado=usuario_siped,
-            origen="PRIVADO",
-        )
-        total_expedientes = expedientes.count()
-        expedientes_recientes = expedientes.order_by(
+    causas = causas_visibles(request.user)
+    total_causas = causas.count()
+    causas_recientes = list(
+        causas.order_by(
             F("fecha_ult_mov").desc(nulls_last=True),
+            "-actualizado",
             "-id",
-        )[:8]
-    else:
-        expedientes_recientes = []
-        total_expedientes = 0
+        )[:8],
+    )
 
     fecha = parsear_fecha(request.GET.get("fecha")) or timezone.localdate()
     mes = request.GET.get("mes")
@@ -49,8 +37,9 @@ def dashboard_view(request):
     context = {
         "calendario": construir_mes(*mes_desde(mes), request.user),
         "agenda_dia": construir_dia(request.user, fecha),
-        "expedientes_recientes": expedientes_recientes,
-        "total_expedientes": total_expedientes,
+        "causas_recientes": causas_recientes,
+        "expedientes_recientes": causas_recientes,
+        "total_expedientes": total_causas,
         "siped_conectado": bool(usuario_siped),
     }
     return render(request, "pages/dashboard.html", context)
