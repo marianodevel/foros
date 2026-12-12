@@ -9,6 +9,7 @@ from foros.core.models import CausaContacto
 from foros.core.models import CuentaExterna
 from foros.core.models import RolContacto
 from foros.core.models import SistemaExterno
+from foros.core.permisos import causas_visibles
 
 from .serializers import CausaContactoSerializer
 from .serializers import CausaSerializer
@@ -27,7 +28,12 @@ class CausaViewSet(ModelViewSet):
     )
 
     def get_queryset(self):
-        causas = super().get_queryset()
+        causas = causas_visibles(self.request.user).select_related(
+            "sistema",
+            "juzgado",
+            "secretaria",
+            "organismo",
+        )
         busqueda = self.request.query_params.get("q", "").strip()
         estado = self.request.query_params.get("estado", "").strip()
         if busqueda:
@@ -53,6 +59,13 @@ class CausaViewSet(ModelViewSet):
 class CausaContactoViewSet(ModelViewSet):
     serializer_class = CausaContactoSerializer
     queryset = CausaContacto.objects.select_related("causa", "contacto", "rol")
+
+    def get_queryset(self):
+        return (
+            super()
+            .get_queryset()
+            .filter(causa__in=causas_visibles(self.request.user))
+        )
 
 
 class RolContactoViewSet(ModelViewSet):
