@@ -178,7 +178,11 @@ def causa_detalle(request, pk: int):
 
 @login_required
 def causa_formulario(request, pk: int | None = None):
-    causa = get_object_or_404(Causa, pk=pk) if pk else None
+    causa = (
+        get_object_or_404(causas_visibles(request.user), pk=pk)
+        if pk
+        else None
+    )
     form = CausaForm(request.POST or None, instance=causa)
 
     if request.method == "POST" and form.is_valid():
@@ -204,7 +208,7 @@ def causa_formulario(request, pk: int | None = None):
 
 @login_required
 def causa_eliminar(request, pk: int):
-    causa = get_object_or_404(Causa, pk=pk)
+    causa = get_object_or_404(causas_visibles(request.user), pk=pk)
     if request.method == "POST":
         causa.delete()
         messages.success(request, "Causa eliminada.")
@@ -222,7 +226,7 @@ def causa_eliminar(request, pk: int):
 @login_required
 @require_POST
 def causa_contacto_agregar(request, pk: int):
-    causa = get_object_or_404(Causa, pk=pk)
+    causa = get_object_or_404(causas_visibles(request.user), pk=pk)
     form = CausaContactoForm(request.POST)
     if form.is_valid():
         vinculo = form.save(commit=False)
@@ -241,7 +245,7 @@ def causa_contacto_agregar(request, pk: int):
 @login_required
 @require_POST
 def causa_contacto_quitar(request, pk: int, vinculo_pk: int):
-    causa = get_object_or_404(Causa, pk=pk)
+    causa = get_object_or_404(causas_visibles(request.user), pk=pk)
     CausaContacto.objects.filter(pk=vinculo_pk, causa=causa).delete()
     messages.success(request, "Vínculo eliminado.")
 
