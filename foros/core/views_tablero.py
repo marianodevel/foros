@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
-from datetime import time
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -19,7 +17,6 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from foros.agenda.constants import EstadoActividad
-from foros.agenda.constants import TipoEvento
 from foros.agenda.models import Evento
 
 from .constants import ColorTablero
@@ -27,6 +24,9 @@ from .forms import CeldaTableroForm
 from .models import Causa
 from .models import CeldaTablero
 from .permisos import causas_visibles
+from .services_tablero import crear_evento_para_celda
+from .services_tablero import eliminar_celda_y_evento
+from .services_tablero import sincronizar_evento_desde_celda
 
 
 def _causas_tablero_ordenadas(usuario):
@@ -58,32 +58,6 @@ def tablero_causas(request):
     )
 
 
-def _estado_evento_para_color(color: str) -> str:
-    if color == ColorTablero.VERDE:
-        return EstadoActividad.CUMPLIDO
-    if color == ColorTablero.GRIS:
-        return EstadoActividad.CANCELADO
-    return EstadoActividad.PENDIENTE
-
-
-def _sincronizar_evento_desde_celda(celda: CeldaTablero, usuario) -> None:
-    """Propaga los cambios de una celda al evento vinculado en agenda."""
-    if not celda.evento_origen_id:
-        return
-    campos: dict = {
-        "titulo": celda.titulo,
-        "notas": celda.descripcion,
-        "estado": _estado_evento_para_color(celda.color),
-        "actualizado": timezone.now(),
-        "actualizado_por": usuario,
-    }
-    if celda.fecha:
-        campos["inicio"] = timezone.make_aware(
-            datetime.combine(celda.fecha, time(9, 0)),
-        )
-    Evento.objects.filter(pk=celda.evento_origen_id).update(**campos)
-
-
 @login_required
 @require_POST
 def tablero_celda_crear(request, causa_pk: int):
@@ -99,21 +73,7 @@ def tablero_celda_crear(request, causa_pk: int):
         celda.causa = causa
         celda.creado_por = request.user
         celda.actualizado_por = request.user
-
-        fecha_evento = celda.fecha or timezone.localdate()
-        inicio_dt = timezone.make_aware(datetime.combine(fecha_evento, time(9, 0)))
-        evento = Evento.objects.create(
-            causa=causa,
-            titulo=celda.titulo,
-            inicio=inicio_dt,
-            todo_el_dia=True,
-            estado=_estado_evento_para_color(celda.color),
-            tipo=TipoEvento.OTRO,
-            notas=celda.descripcion,
-            creado_por=request.user,
-            actualizado_por=request.user,
-        )
-        celda.evento_origen = evento
+        celda.evento_origen = crear_evento_para_celda(celda, request.user)
         celda.save()
 
     messages.success(request, "Celda agregada al tablero y registrada en agenda.")
@@ -136,7 +96,7 @@ def tablero_celda_editar(request, pk: int):
                 celda.color = nuevo_color
                 celda.actualizado_por = request.user
                 celda.save(update_fields=["color", "actualizado", "actualizado_por"])
-                _sincronizar_evento_desde_celda(celda, request.user)
+                sincronizar_evento_desde_celda(celda, request.user)
             messages.success(request, "Color actualizado.")
         else:
             messages.error(request, "Color inválido.")
@@ -148,7 +108,7 @@ def tablero_celda_editar(request, pk: int):
             celda_actualizada = form.save(commit=False)
             celda_actualizada.actualizado_por = request.user
             celda_actualizada.save()
-            _sincronizar_evento_desde_celda(celda_actualizada, request.user)
+            sincronizar_evento_desde_celda(celda_actualizada, request.user)
         messages.success(request, "Celda actualizada.")
     else:
         messages.error(request, "No se pudo actualizar la celda.")
@@ -163,11 +123,7 @@ def tablero_celda_eliminar(request, pk: int):
         CeldaTablero.objects.filter(causa__in=causas_visibles(request.user)),
         pk=pk,
     )
-    with transaction.atomic():
-        evento_id = celda.evento_origen_id
-        celda.delete()
-        if evento_id:
-            Evento.objects.filter(pk=evento_id).delete()
+    eliminar_celda_y_evento(celda)
     messages.success(request, "Celda eliminada del tablero.")
     return redirect("core:tablero_causas")
 
