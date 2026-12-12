@@ -57,40 +57,38 @@
         </div>
       </div>
 
-      {# ── Expedientes recientes ── #}
+      {# ── Causas recientes ── #}
       <div class="col-12 col-lg-4">
         <div class="widget">
           <div class="widget-header">
             <div class="widget-icon icon-exp"><i class="bi bi-folder2-open" aria-hidden="true"></i></div>
-            <h2>Expedientes recientes</h2>
+            <h2>Causas recientes</h2>
           </div>
           <div class="widget-body widget-body-compact">
-            {% if expedientes_recientes %}
+            {% if causas_recientes %}
               <ul class="exp-list">
-                {% for exp in expedientes_recientes %}
+                {% for causa in causas_recientes %}
                   <li class="exp-item">
-                    <span class="exp-nro">{{ exp.numero_expediente }}</span>
-                    <span class="exp-car" title="{{ exp.caratula }}">{{ exp.caratula|truncatechars:40 }}</span>
-                    <span class="exp-date">{{ exp.fecha_ult_mov|date:"d/m/Y" }}</span>
+                    <a href="{% url 'core:causa_detalle' causa.pk %}" class="text-decoration-none d-contents text-reset">
+                      <span class="exp-nro">{{ causa.numero }}</span>
+                      <span class="exp-car" title="{{ causa.caratula }}">{{ causa.caratula|default:"Sin carátula"|truncatechars:40 }}</span>
+                      <span class="exp-date">{% if causa.fecha_ult_mov %}{{ causa.fecha_ult_mov|date:"d/m/Y" }}{% else %}—{% endif %}</span>
+                    </a>
                   </li>
                 {% endfor %}
               </ul>
             {% else %}
               <div class="ph-state">
                 <i class="bi bi-folder ph-icon" aria-hidden="true"></i>
-                {% if siped_conectado %}
-                  <p>Sincronice expedientes desde SIPED<br />para verlos aquí.</p>
-                {% else %}
-                  <p>Iniciá sesión en SIPED<br />para ver tus expedientes.</p>
-                  <a href="{% url 'siped:login' %}" class="f-link">Iniciar sesión</a>
-                {% endif %}
+                <p>Todavía no hay causas cargadas.</p>
+                <a href="{% url 'core:causa_crear' %}" class="f-link">Crear causa</a>
               </div>
             {% endif %}
           </div>
           <div class="widget-footer">
             <span class="f-muted">
               {% if total_expedientes %}
-                {{ total_expedientes }} expediente{{ total_expedientes|pluralize:"s" }}
+                {{ total_expedientes }} causa{{ total_expedientes|pluralize:"s" }}
               {% endif %}
             </span>
             <a href="{% url 'core:causa_lista' %}" class="f-link">
