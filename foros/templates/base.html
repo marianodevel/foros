@@ -87,6 +87,11 @@
                        href="{% url 'core:causa_lista' %}">Causas</a>
                   </li>
                   <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.namespace == 'core' and request.resolver_match.url_name == 'tablero_causas' %}active{% endif %}"
+                       {% if request.resolver_match.namespace == 'core' and request.resolver_match.url_name == 'tablero_causas' %}aria-current="page"{% endif %}
+                       href="{% url 'core:tablero_causas' %}">Tablero</a>
+                  </li>
+                  <li class="nav-item">
                     <a class="nav-link {% if request.resolver_match.namespace == 'contactos' %}active{% endif %}"
                        {% if request.resolver_match.namespace == 'contactos' %}aria-current="page"{% endif %}
                        href="{% url 'contactos:lista' %}">Contactos</a>

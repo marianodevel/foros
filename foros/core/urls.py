@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import views
+from . import views_tablero
 
 app_name = "core"
 urlpatterns = [
@@ -24,5 +25,51 @@ urlpatterns = [
         "cuentas/<int:pk>/eliminar/",
         views.cuenta_eliminar,
         name="cuenta_eliminar",
+    ),
+    path("tablero/", views_tablero.tablero_causas, name="tablero_causas"),
+    path(
+        "tablero/causa/<int:causa_pk>/celda/nueva/",
+        views_tablero.tablero_celda_crear,
+        name="tablero_celda_crear",
+    ),
+    path(
+        "tablero/celda/<int:pk>/editar/",
+        views_tablero.tablero_celda_editar,
+        name="tablero_celda_editar",
+    ),
+    path(
+        "tablero/celda/<int:pk>/eliminar/",
+        views_tablero.tablero_celda_eliminar,
+        name="tablero_celda_eliminar",
+    ),
+    path(
+        "tablero/causa/<int:causa_pk>/importar/",
+        views_tablero.tablero_importar_eventos,
+        name="tablero_importar_eventos",
+    ),
+    path(
+        "tablero/causa/<int:causa_pk>/mover/",
+        views_tablero.tablero_reordenar_columna,
+        name="tablero_reordenar_columna",
+    ),
+    path(
+        "tablero/celda/<int:pk>/mover/",
+        views_tablero.tablero_reordenar_celda,
+        name="tablero_reordenar_celda",
+    ),
+    path(
+        "tablero/causa/<int:causa_pk>/inactiva/",
+        views_tablero.tablero_toggle_inactiva,
+        name="tablero_toggle_inactiva",
+    ),
+    path(
+        "tablero/reordenar-columnas/",
+        views_tablero.tablero_reordenar_columnas_json,
+        name="tablero_reordenar_columnas_json",
+    ),
+    path(
+        "tablero/reordenar-celdas/",
+        views_tablero.tablero_reordenar_celdas_json,
+        name="tablero_reordenar_celdas_json",
     ),
 ]
