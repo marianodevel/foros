@@ -1,0 +1,158 @@
+from datetime import date
+from datetime import datetime
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from foros.agenda.constants import EstadoActividad
+from foros.agenda.constants import TipoEvento
+from foros.agenda.models import Evento
+from foros.core.constants import ColorTablero
+from foros.core.models import Causa
+from foros.core.models import CeldaTablero
+from foros.users.tests.factories import UserFactory
+
+pytestmark = pytest.mark.django_db
+
+
+def test_tablero_orden_alfabetico_y_por_fecha(client):
+    user = UserFactory(is_superuser=True)
+    client.force_login(user)
+    c_b = Causa.objects.create(numero="200/2026", caratula="Zapata c/ Perez")
+    c_a = Causa.objects.create(numero="100/2026", caratula="Alvarez c/ Gomez")
+    CeldaTablero.objects.create(
+        causa=c_a,
+        titulo="Segundo por fecha",
+        fecha=date(2026, 12, 20),
+        color=ColorTablero.ROJO,
+    )
+    CeldaTablero.objects.create(
+        causa=c_a,
+        titulo="Primero por fecha",
+        fecha=date(2026, 12, 10),
+        color=ColorTablero.AZUL,
+    )
+
+    resp = client.get(reverse("core:tablero_causas"))
+    assert resp.status_code == 200
+    causas = list(resp.context["causas"])
+    assert causas == [c_a, c_b]
+    celdas = list(causas[0].celdas_tablero.all())
+    assert [c.titulo for c in celdas] == ["Primero por fecha", "Segundo por fecha"]
+
+
+def test_tablero_crear_celda_impacta_agenda_y_causa(client):
+    user = UserFactory(is_superuser=True)
+    client.force_login(user)
+    causa = Causa.objects.create(numero="123/2026", caratula="Abarzua")
+
+    resp = client.post(
+        reverse("core:tablero_celda_crear", args=[causa.pk]),
+        {
+            "titulo": "Contestar traslado",
+            "descripcion": "Detalle completo del traslado",
+            "fecha": "2026-12-15",
+            "color": ColorTablero.ROJO,
+        },
+    )
+    assert resp.status_code == 302
+    celda = CeldaTablero.objects.get(causa=causa)
+    assert celda.titulo == "Contestar traslado"
+    assert celda.evento_origen is not None
+    assert celda.evento_origen.causa == causa
+    assert Evento.objects.filter(causa=causa, titulo="Contestar traslado").exists()
+
+
+def test_tablero_importar_cualquier_evento_sin_duplicar(client):
+    user = UserFactory(is_superuser=True)
+    client.force_login(user)
+    causa = Causa.objects.create(numero="456/2026", caratula="Andrade")
+    Evento.objects.create(
+        causa=causa,
+        titulo="Audiencia preliminar",
+        inicio=timezone.make_aware(datetime(2026, 12, 18, 10, 0)),
+        tipo=TipoEvento.AUDIENCIA,
+        estado=EstadoActividad.PENDIENTE,
+    )
+    Evento.objects.create(
+        causa=causa,
+        titulo="Presentación realizada",
+        inicio=timezone.make_aware(datetime(2026, 12, 12, 9, 0)),
+        tipo=TipoEvento.OTRO,
+        estado=EstadoActividad.CUMPLIDO,
+    )
+
+    url = reverse("core:tablero_importar_eventos", args=[causa.pk])
+    resp1 = client.post(url)
+    assert resp1.status_code == 302
+    assert CeldaTablero.objects.filter(causa=causa).count() == 2
+
+    # Reimportar no debe duplicar
+    resp2 = client.post(url)
+    assert resp2.status_code == 302
+    assert CeldaTablero.objects.filter(causa=causa).count() == 2
+
+
+def test_tablero_editar_color_y_reordenar(client):
+    user = UserFactory(is_superuser=True)
+    client.force_login(user)
+    c1 = Causa.objects.create(numero="1/2026", caratula="Alfa")
+    c2 = Causa.objects.create(numero="2/2026", caratula="Beta")
+    celda1 = CeldaTablero.objects.create(causa=c1, titulo="Paso 1", color=ColorTablero.ROJO)
+    celda2 = CeldaTablero.objects.create(causa=c1, titulo="Paso 2", color=ColorTablero.ROJO)
+
+    # Cambiar color
+    client.post(
+        reverse("core:tablero_celda_editar", args=[celda1.pk]),
+        {"solo_color": "1", "color": ColorTablero.GRIS},
+    )
+    celda1.refresh_from_db()
+    assert celda1.color == ColorTablero.GRIS
+
+    # Reordenar columna c2 a la izquierda
+    client.post(
+        reverse("core:tablero_reordenar_columna", args=[c2.pk]),
+        {"direccion": "izq"},
+    )
+    c1.refresh_from_db()
+    c2.refresh_from_db()
+    assert c2.orden_tablero < c1.orden_tablero
+
+    # Reordenar celda2 arriba
+    client.post(
+        reverse("core:tablero_reordenar_celda", args=[celda2.pk]),
+        {"direccion": "arriba"},
+    )
+    celda1.refresh_from_db()
+    celda2.refresh_from_db()
+    assert celda2.orden < celda1.orden
+
+
+def test_tablero_drag_and_drop_json(client):
+    user = UserFactory(is_superuser=True)
+    client.force_login(user)
+    c1 = Causa.objects.create(numero="10/2026", caratula="Causa Uno")
+    c2 = Causa.objects.create(numero="20/2026", caratula="Causa Dos")
+    cel1 = CeldaTablero.objects.create(causa=c1, titulo="A", color=ColorTablero.ROJO)
+    cel2 = CeldaTablero.objects.create(causa=c1, titulo="B", color=ColorTablero.ROJO)
+
+    resp_cols = client.post(
+        reverse("core:tablero_reordenar_columnas_json"),
+        data={"orden": [c2.pk, c1.pk]},
+        content_type="application/json",
+    )
+    assert resp_cols.status_code == 200
+    c1.refresh_from_db()
+    c2.refresh_from_db()
+    assert c2.orden_tablero < c1.orden_tablero
+
+    resp_celdas = client.post(
+        reverse("core:tablero_reordenar_celdas_json"),
+        data={"causa_pk": c1.pk, "orden": [cel2.pk, cel1.pk]},
+        content_type="application/json",
+    )
+    assert resp_celdas.status_code == 200
+    cel1.refresh_from_db()
+    cel2.refresh_from_db()
+    assert cel2.orden < cel1.orden

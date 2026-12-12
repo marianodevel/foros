@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 
 from foros.contactos.constants import TipoContacto
 
+from .constants import ColorTablero
 from .constants import TipoCausa
 
 
@@ -172,6 +173,8 @@ class Causa(RegistroAuditado):
         limit_choices_to={"tipo": TipoContacto.ORGANISMO},
         verbose_name=_("organismo"),
     )
+    orden_tablero = models.IntegerField(_("orden en tablero"), default=0)
+    inactiva_tablero = models.BooleanField(_("inactiva en tablero"), default=False)
 
     class Meta:
         verbose_name = _("causa")
@@ -241,3 +244,40 @@ class CausaContacto(models.Model):
 
     def __str__(self) -> str:
         return f"{self.contacto} ({self.rol}) en {self.causa}"
+
+
+class CeldaTablero(RegistroAuditado):
+    """Celda (pendiente o movimiento) dentro de la columna de una causa en el tablero."""
+
+    causa = models.ForeignKey(
+        Causa,
+        on_delete=models.CASCADE,
+        related_name="celdas_tablero",
+        verbose_name=_("causa"),
+    )
+    titulo = models.CharField(_("descripción breve"), max_length=255)
+    descripcion = models.TextField(_("detalle"), blank=True)
+    fecha = models.DateField(_("fecha"), null=True, blank=True, db_index=True)
+    color = models.CharField(
+        _("estado / color"),
+        max_length=20,
+        choices=ColorTablero.choices,
+        default=ColorTablero.ROJO,
+    )
+    evento_origen = models.ForeignKey(
+        "agenda.Evento",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="celdas_tablero",
+        verbose_name=_("evento de agenda"),
+    )
+    orden = models.IntegerField(_("orden"), default=0)
+
+    class Meta:
+        verbose_name = _("celda de tablero")
+        verbose_name_plural = _("celdas de tablero")
+        ordering = ["orden", "fecha", "creado"]
+
+    def __str__(self) -> str:
+        return f"{self.titulo} ({self.get_color_display()})"

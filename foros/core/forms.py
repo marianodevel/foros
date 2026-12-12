@@ -11,6 +11,7 @@ from foros.contactos.models import Contacto
 from .constants import EstadoCausa
 from .models import Causa
 from .models import CausaContacto
+from .models import CeldaTablero
 from .models import CuentaExterna
 from .models import SistemaExterno
 
@@ -99,3 +100,15 @@ class CuentaExternaForm(FormularioBase):
         super().__init__(*args, **kwargs)
         campo_sistema = cast("forms.ModelChoiceField", self.fields["sistema"])
         campo_sistema.queryset = SistemaExterno.objects.filter(activo=True)
+
+
+class CeldaTableroForm(FormularioBase):
+    """Formulario para crear o editar una celda del tablero de causas."""
+
+    class Meta:
+        model = CeldaTablero
+        fields = ["titulo", "descripcion", "fecha", "color"]
+        widgets = {
+            "fecha": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "descripcion": forms.Textarea(attrs={"rows": 3}),
+        }

@@ -17,3 +17,10 @@ class EstadoCausa(models.TextChoices):
     SUSPENDIDA = "Suspendida", "Suspendida"
     ARCHIVADA = "Archivada", "Archivada"
     FINALIZADA = "Finalizada", "Finalizada"
+
+
+class ColorTablero(models.TextChoices):
+    ROJO = "rojo", "Pendiente"
+    VERDE = "verde", "Completado"
+    AZUL = "azul", "Esperando (actividad externa)"
+    GRIS = "gris", "Desactivado o archivado"
