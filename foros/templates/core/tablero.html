@@ -3,6 +3,8 @@
 
 {% block title %}Tablero de Causas — foros{% endblock title %}
 
+{% block htmx %}{% include "_htmx.html" %}{% endblock htmx %}
+
 {% block css %}
   {{ block.super }}
   <style>
@@ -215,28 +217,7 @@
         <div class="causas-indice" id="causasIndice">
           {% for causa in causas %}
             {% with total_celdas=causa.celdas_tablero.all|length %}
-            <div class="causa-item {% if causa.inactiva_tablero %}causa-item-inactiva{% endif %} {% if forloop.first %}active{% endif %}"
-                 role="button"
-                 tabindex="0"
-                 data-causa-pk="{{ causa.pk }}"
-                 data-inactiva="{{ causa.inactiva_tablero|yesno:'1,0' }}"
-                 data-celdas-count="{{ total_celdas }}"
-                 data-search="{{ causa.caratula|lower }} {{ causa.numero|lower }}">
-              <div class="d-flex justify-content-between align-items-start gap-2">
-                <div class="small fw-semibold lh-sm text-truncate" style="max-width: 220px;" title="{{ causa.caratula }}">
-                  {{ causa.caratula|default:"Sin carátula" }}
-                </div>
-                <span class="badge rounded-pill {% if total_celdas > 0 %}text-bg-danger{% else %}text-bg-light border text-muted{% endif %}">
-                  {{ total_celdas }}
-                </span>
-              </div>
-              <div class="d-flex justify-content-between align-items-center mt-1">
-                <span class="text-muted" style="font-size: 0.75rem;">Expte. {{ causa.numero }}</span>
-                {% if causa.inactiva_tablero %}
-                  <span class="badge text-bg-secondary" style="font-size: 0.65rem;">Inactiva</span>
-                {% endif %}
-              </div>
-            </div>
+              {% include "core/tablero.html#indice_item" with causa=causa total_celdas=total_celdas activa=forloop.first %}
             {% endwith %}
           {% endfor %}
           <div class="text-muted small text-center py-4 d-none" id="sinResultadosIndice">
@@ -251,116 +232,165 @@
       <!-- Panel principal de la causa seleccionada -->
       <section class="tablero-main" aria-label="Detalle de causa seleccionada">
         {% for causa in causas %}
-          <div class="causa-panel {% if not forloop.first %}d-none{% endif %} d-flex flex-column h-100"
-               data-panel-causa-pk="{{ causa.pk }}">
-            <div class="tablero-main-header">
-              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
-                <div>
-                  <a href="{% url 'core:causa_detalle' causa.pk %}"
-                     class="h5 mb-1 d-inline-block text-decoration-none text-dark">
-                    {{ causa.caratula|default:"Sin carátula" }}
-                  </a>
-                  {% if causa.inactiva_tablero %}
-                    <span class="badge text-bg-secondary ms-1">Inactiva</span>
-                  {% endif %}
-                  <div class="text-muted small">Expte. {{ causa.numero }}</div>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <button type="button"
-                          class="btn btn-sm btn-primary"
-                          data-bs-toggle="modal"
-                          data-bs-target="#modalCrearCelda"
-                          data-causa-pk="{{ causa.pk }}"
-                          data-causa-nombre="{{ causa }}">
-                    <i class="bi bi-plus-lg"></i> Agregar celda
-                  </button>
-                  <div class="dropdown">
-                    <button class="btn btn-sm btn-outline-secondary"
-                            type="button"
-                            data-bs-toggle="dropdown"
-                            aria-expanded="false"
-                            aria-label="Más acciones">
-                      <i class="bi bi-three-dots-vertical"></i>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                      <li>
-                        <form method="post" action="{% url 'core:tablero_importar_eventos' causa.pk %}">
-                          {% csrf_token %}
-                          <button type="submit" class="dropdown-item small">
-                            <i class="bi bi-download me-2"></i>Importar de agenda
-                          </button>
-                        </form>
-                      </li>
-                      <li>
-                        <form method="post" action="{% url 'core:tablero_toggle_inactiva' causa.pk %}">
-                          {% csrf_token %}
-                          <button type="submit" class="dropdown-item small">
-                            <i class="bi {% if causa.inactiva_tablero %}bi-eye{% else %}bi-eye-slash{% endif %} me-2"></i>
-                            {% if causa.inactiva_tablero %}Reactivar causa{% else %}Marcar inactiva (gris){% endif %}
-                          </button>
-                        </form>
-                      </li>
-                      <li><hr class="dropdown-divider" /></li>
-                      <li>
-                        <a href="{% url 'core:causa_eliminar' causa.pk %}" class="dropdown-item small text-danger">
-                          <i class="bi bi-trash me-2"></i>Eliminar causa
-                        </a>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="tablero-main-body">
-              <div class="celdas-lista" data-causa-pk="{{ causa.pk }}">
-                {% for celda in causa.celdas_tablero.all %}
-                  <div class="celda-card celda-{{ celda.color }}"
-                       role="button"
-                       tabindex="0"
-                       data-bs-toggle="modal"
-                       data-bs-target="#modalDetalleCelda"
-                       data-celda-pk="{{ celda.pk }}"
-                       data-celda-titulo="{{ celda.titulo }}"
-                       data-celda-descripcion="{{ celda.descripcion }}"
-                       data-celda-fecha="{{ celda.fecha|date:'Y-m-d'|default:'' }}"
-                       data-celda-color="{{ celda.color }}"
-                       data-celda-causa="{{ causa }}">
-                    <div class="d-flex align-items-start gap-2">
-                      <span class="celda-dot celda-dot-{{ celda.color }}" aria-hidden="true"></span>
-                      <div class="flex-grow-1">
-                        <div class="fw-medium">{{ celda.titulo }}</div>
-                        {% if celda.descripcion and celda.descripcion != celda.titulo %}
-                          <div class="small opacity-75 mt-1 text-truncate" style="max-width: 720px;">
-                            {{ celda.descripcion }}
-                          </div>
-                        {% endif %}
-                        {% if celda.fecha %}
-                          <div class="celda-fecha mt-1">
-                            <i class="bi bi-calendar-event me-1"></i>{{ celda.fecha|date:"d/m/Y" }}
-                          </div>
-                        {% endif %}
-                      </div>
-                    </div>
-                  </div>
-                {% empty %}
-                  <div class="text-muted text-center py-5">
-                    Sin pendientes en esta causa. Usá <strong>Agregar celda</strong> o <strong>Importar de agenda</strong>.
-                  </div>
-                {% endfor %}
-              </div>
-            </div>
-          </div>
+          {% include "core/tablero.html#causa_panel" with causa=causa celdas=causa.celdas_tablero.all activa=forloop.first %}
         {% endfor %}
       </section>
     </div>
+
+    {% partialdef indice_item %}
+      <div class="causa-item {% if causa.inactiva_tablero %}causa-item-inactiva{% endif %} {% if activa %}active{% endif %}"
+           id="causa-item-{{ causa.pk }}"
+           {% if oob %}hx-swap-oob="outerHTML"{% endif %}
+           role="button"
+           tabindex="0"
+           data-causa-pk="{{ causa.pk }}"
+           data-inactiva="{{ causa.inactiva_tablero|yesno:'1,0' }}"
+           data-celdas-count="{{ total_celdas }}"
+           data-search="{{ causa.caratula|lower }} {{ causa.numero|lower }}">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div class="small fw-semibold lh-sm text-truncate" style="max-width: 220px;" title="{{ causa.caratula }}">
+            {{ causa.caratula|default:"Sin carátula" }}
+          </div>
+          <span class="badge rounded-pill {% if total_celdas > 0 %}text-bg-danger{% else %}text-bg-light border text-muted{% endif %}">
+            {{ total_celdas }}
+          </span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-1">
+          <span class="text-muted" style="font-size: 0.75rem;">Expte. {{ causa.numero }}</span>
+          {% if causa.inactiva_tablero %}
+            <span class="badge text-bg-secondary" style="font-size: 0.65rem;">Inactiva</span>
+          {% endif %}
+        </div>
+      </div>
+    {% endpartialdef %}
+
+    {% partialdef causa_panel %}
+      <div class="causa-panel {% if not activa %}d-none{% endif %} d-flex flex-column h-100"
+           id="causa-panel-{{ causa.pk }}"
+           data-panel-causa-pk="{{ causa.pk }}">
+        <div class="tablero-main-header">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+              <a href="{% url 'core:causa_detalle' causa.pk %}"
+                 class="h5 mb-1 d-inline-block text-decoration-none text-dark">
+                {{ causa.caratula|default:"Sin carátula" }}
+              </a>
+              {% if causa.inactiva_tablero %}
+                <span class="badge text-bg-secondary ms-1">Inactiva</span>
+              {% endif %}
+              <div class="text-muted small">Expte. {{ causa.numero }}</div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <button type="button"
+                      class="btn btn-sm btn-primary"
+                      data-bs-toggle="modal"
+                      data-bs-target="#modalCrearCelda"
+                      data-causa-pk="{{ causa.pk }}"
+                      data-causa-nombre="{{ causa }}">
+                <i class="bi bi-plus-lg"></i> Agregar celda
+              </button>
+              <div class="dropdown">
+                <button class="btn btn-sm btn-outline-secondary"
+                        type="button"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                        aria-label="Más acciones">
+                  <i class="bi bi-three-dots-vertical"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                  <li>
+                    <button type="button"
+                            class="dropdown-item small"
+                            hx-post="{% url 'core:tablero_importar_eventos' causa.pk %}"
+                            hx-target="#causa-panel-{{ causa.pk }}"
+                            hx-swap="outerHTML">
+                      <i class="bi bi-download me-2"></i>Importar de agenda
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button"
+                            class="dropdown-item small"
+                            hx-post="{% url 'core:tablero_toggle_inactiva' causa.pk %}"
+                            hx-target="#causa-panel-{{ causa.pk }}"
+                            hx-swap="outerHTML">
+                      <i class="bi {% if causa.inactiva_tablero %}bi-eye{% else %}bi-eye-slash{% endif %} me-2"></i>
+                      {% if causa.inactiva_tablero %}Reactivar causa{% else %}Marcar inactiva (gris){% endif %}
+                    </button>
+                  </li>
+                  <li><hr class="dropdown-divider" /></li>
+                  <li>
+                    <a href="{% url 'core:causa_eliminar' causa.pk %}" class="dropdown-item small text-danger">
+                      <i class="bi bi-trash me-2"></i>Eliminar causa
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tablero-main-body">
+          <div class="celdas-lista" data-causa-pk="{{ causa.pk }}">
+            {% for celda in celdas %}
+              <div class="celda-card celda-{{ celda.color }}"
+                   role="button"
+                   tabindex="0"
+                   data-bs-toggle="modal"
+                   data-bs-target="#modalDetalleCelda"
+                   data-celda-pk="{{ celda.pk }}"
+                   data-celda-causa-pk="{{ causa.pk }}"
+                   data-celda-titulo="{{ celda.titulo }}"
+                   data-celda-descripcion="{{ celda.descripcion }}"
+                   data-celda-fecha="{{ celda.fecha|date:'Y-m-d'|default:'' }}"
+                   data-celda-color="{{ celda.color }}"
+                   data-celda-causa="{{ causa }}">
+                <div class="d-flex align-items-start gap-2">
+                  <span class="celda-dot celda-dot-{{ celda.color }}" aria-hidden="true"></span>
+                  <div class="flex-grow-1">
+                    <div class="fw-medium">{{ celda.titulo }}</div>
+                    {% if celda.descripcion and celda.descripcion != celda.titulo %}
+                      <div class="small opacity-75 mt-1 text-truncate" style="max-width: 720px;">
+                        {{ celda.descripcion }}
+                      </div>
+                    {% endif %}
+                    {% if celda.fecha %}
+                      <div class="celda-fecha mt-1">
+                        <i class="bi bi-calendar-event me-1"></i>{{ celda.fecha|date:"d/m/Y" }}
+                      </div>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            {% empty %}
+              <div class="text-muted text-center py-5">
+                Sin pendientes en esta causa. Usá <strong>Agregar celda</strong> o <strong>Importar de agenda</strong>.
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endpartialdef %}
+
+    {% partialdef toggle_inactiva_oob %}
+      {% include "core/tablero.html#causa_panel" with causa=causa celdas=celdas activa=True %}
+      {% with total_celdas=celdas|length %}
+        {% include "core/tablero.html#indice_item" with causa=causa total_celdas=total_celdas activa=True oob=True %}
+      {% endwith %}
+    {% endpartialdef %}
   {% endif %}
 
   <!-- Modal Crear Celda -->
   <div class="modal fade" id="modalCrearCelda" tabindex="-1" aria-labelledby="modalCrearCeldaLabel" aria-hidden="true">
     <div class="modal-dialog">
       <div class="modal-content">
-        <form method="post" id="formCrearCelda" action="">
+        <form method="post"
+              id="formCrearCelda"
+              action=""
+              hx-post=""
+              hx-target=""
+              hx-swap="outerHTML"
+              hx-disabled-elt="find button[type='submit']"
+              hx-on::after-request="if(event.detail.successful){ this.reset(); bootstrap.Modal.getInstance(document.getElementById('modalCrearCelda'))?.hide(); }">
           {% csrf_token %}
           <div class="modal-header">
             <h5 class="modal-title" id="modalCrearCeldaLabel">Nueva celda en tablero</h5>
@@ -390,7 +420,14 @@
         </div>
         <div class="modal-body">
           <p class="small text-muted mb-2" id="detalleCausa"></p>
-          <form method="post" id="formEditarCelda" action="">
+          <form method="post"
+                id="formEditarCelda"
+                action=""
+                hx-post=""
+                hx-target=""
+                hx-swap="outerHTML"
+                hx-disabled-elt="find button[type='submit']"
+                hx-on::after-request="if(event.detail.successful) bootstrap.Modal.getInstance(document.getElementById('modalDetalleCelda'))?.hide();">
             {% csrf_token %}
             <div class="mb-3">
               <label for="detalleTitulo" class="form-label">Descripción breve</label>
@@ -416,11 +453,17 @@
             </div>
             <div class="d-flex justify-content-between">
               <button type="submit" class="btn btn-primary">Guardar cambios</button>
-              <button type="button" class="btn btn-outline-danger" id="btnEliminarCelda">Eliminar</button>
+              <button type="button"
+                      class="btn btn-outline-danger"
+                      id="btnEliminarCelda"
+                      hx-post=""
+                      hx-target=""
+                      hx-swap="outerHTML"
+                      hx-confirm="¿Eliminar esta celda del tablero?"
+                      hx-on::after-request="if(event.detail.successful) bootstrap.Modal.getInstance(document.getElementById('modalDetalleCelda'))?.hide();">
+                Eliminar
+              </button>
             </div>
-          </form>
-          <form method="post" id="formEliminarCelda" action="" class="d-none">
-            {% csrf_token %}
           </form>
         </div>
       </div>
@@ -481,25 +524,29 @@
       }
     }
 
-    document.querySelectorAll(".causa-item").forEach((item) => {
-      item.addEventListener("click", () => {
-        seleccionarCausa(item.getAttribute("data-causa-pk"), true);
-      });
-      item.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
+    // Delegación de eventos para índice y celdas (compatible con swaps HTMX)
+    causasIndice?.addEventListener("click", (e) => {
+      const item = e.target.closest(".causa-item");
+      if (item) seleccionarCausa(item.getAttribute("data-causa-pk"), true);
+    });
+    causasIndice?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        const item = e.target.closest(".causa-item");
+        if (item) {
           e.preventDefault();
           seleccionarCausa(item.getAttribute("data-causa-pk"), true);
         }
-      });
+      }
     });
 
-    document.querySelectorAll(".celda-card").forEach((card) => {
-      card.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
+    document.querySelector(".tablero-main")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        const card = e.target.closest(".celda-card");
+        if (card) {
           e.preventDefault();
           card.click();
         }
-      });
+      }
     });
 
     let guardada = null;
@@ -549,12 +596,47 @@
       if (buscador) buscador.value = "";
       if (toggleInactivas) toggleInactivas.checked = false;
       if (toggleSoloCeldas) toggleSoloCeldas.checked = false;
+      try {
+        localStorage.removeItem("tablero_ocultar_inactivas");
+        localStorage.removeItem("tablero_solo_pendientes");
+      } catch {}
       aplicarFiltros();
     });
 
     buscador?.addEventListener("input", aplicarFiltros);
-    toggleInactivas?.addEventListener("change", aplicarFiltros);
-    toggleSoloCeldas?.addEventListener("change", aplicarFiltros);
+    toggleInactivas?.addEventListener("change", () => {
+      try {
+        localStorage.setItem("tablero_ocultar_inactivas", toggleInactivas.checked ? "1" : "0");
+      } catch {}
+      aplicarFiltros();
+    });
+    toggleSoloCeldas?.addEventListener("change", () => {
+      try {
+        localStorage.setItem("tablero_solo_pendientes", toggleSoloCeldas.checked ? "1" : "0");
+      } catch {}
+      aplicarFiltros();
+    });
+
+    try {
+      if (toggleInactivas && localStorage.getItem("tablero_ocultar_inactivas") === "1") {
+        toggleInactivas.checked = true;
+      }
+      if (toggleSoloCeldas && localStorage.getItem("tablero_solo_pendientes") === "1") {
+        toggleSoloCeldas.checked = true;
+      }
+      if (toggleInactivas?.checked || toggleSoloCeldas?.checked) {
+        aplicarFiltros();
+      }
+    } catch {}
+
+    // Re-aplicar filtros y Sortable después de cualquier swap HTMX (incluyendo OOB)
+    document.body.addEventListener("htmx:afterSettle", () => {
+      const panelActivo = document.querySelector(".causa-panel:not(.d-none)");
+      if (panelActivo) {
+        inicializarSortableCeldas(panelActivo);
+      }
+      aplicarFiltros();
+    });
 
     // Atajo "/" para enfocar el buscador y "Escape" para limpiar
     document.addEventListener("keydown", (e) => {
@@ -584,21 +666,13 @@
       }
     }
 
-    async function guardarOrden(url, payload) {
+    function guardarOrden(url, payload) {
       mostrarEstado("Guardando…");
-      try {
-        const resp = await fetch(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-CSRFToken": csrfToken,
-          },
-          body: JSON.stringify(payload),
-        });
-        if (!resp.ok) throw new Error("HTTP " + resp.status);
-        mostrarEstado("Guardado");
-      } catch {
-        mostrarEstado("Error al guardar", true);
+      if (typeof htmx !== "undefined") {
+        htmx
+          .ajax("POST", url, { values: payload, swap: "none" })
+          .then(() => mostrarEstado("Guardado"))
+          .catch(() => mostrarEstado("Error al guardar", true));
       }
     }
 
@@ -619,14 +693,19 @@
       inicializarSortableCeldas(panelInicial);
     }
 
-    // Modales
+    // Modales (configuran destino HTMX antes de abrir)
     const modalCrear = document.getElementById("modalCrearCelda");
     if (modalCrear) {
       modalCrear.addEventListener("show.bs.modal", (event) => {
         const btn = event.relatedTarget;
         const causaPk = btn.getAttribute("data-causa-pk");
         const causaNombre = btn.getAttribute("data-causa-nombre");
-        document.getElementById("formCrearCelda").action = `/tablero/causa/${causaPk}/celda/nueva/`;
+        const url = `/tablero/causa/${causaPk}/celda/nueva/`;
+        const form = document.getElementById("formCrearCelda");
+        form.action = url;
+        form.setAttribute("hx-post", url);
+        form.setAttribute("hx-target", `#causa-panel-${causaPk}`);
+        if (typeof htmx !== "undefined") htmx.process(form);
         document.getElementById("crearCeldaCausaNombre").textContent = causaNombre;
       });
     }
@@ -636,8 +715,24 @@
       modalDetalle.addEventListener("show.bs.modal", (event) => {
         const card = event.relatedTarget;
         const pk = card.getAttribute("data-celda-pk");
-        document.getElementById("formEditarCelda").action = `/tablero/celda/${pk}/editar/`;
-        document.getElementById("formEliminarCelda").action = `/tablero/celda/${pk}/eliminar/`;
+        const causaPk = card.getAttribute("data-celda-causa-pk");
+        const target = `#causa-panel-${causaPk}`;
+
+        const formEditar = document.getElementById("formEditarCelda");
+        const urlEditar = `/tablero/celda/${pk}/editar/`;
+        formEditar.action = urlEditar;
+        formEditar.setAttribute("hx-post", urlEditar);
+        formEditar.setAttribute("hx-target", target);
+
+        const btnEliminar = document.getElementById("btnEliminarCelda");
+        btnEliminar.setAttribute("hx-post", `/tablero/celda/${pk}/eliminar/`);
+        btnEliminar.setAttribute("hx-target", target);
+
+        if (typeof htmx !== "undefined") {
+          htmx.process(formEditar);
+          htmx.process(btnEliminar);
+        }
+
         document.getElementById("detalleCausa").textContent = card.getAttribute("data-celda-causa");
         document.getElementById("detalleTitulo").value = card.getAttribute("data-celda-titulo");
         document.getElementById("detalleDescripcion").value = card.getAttribute("data-celda-descripcion");
@@ -645,19 +740,5 @@
         document.getElementById("detalleColor").value = card.getAttribute("data-celda-color");
       });
     }
-
-    document.getElementById("btnEliminarCelda")?.addEventListener("click", () => {
-      if (confirm("¿Eliminar esta celda del tablero?")) {
-        document.getElementById("formEliminarCelda").submit();
-      }
-    });
-
-    ["formCrearCelda", "formEditarCelda"].forEach((id) => {
-      const form = document.getElementById(id);
-      form?.addEventListener("submit", () => {
-        const btn = form.querySelector('button[type="submit"]');
-        if (btn) btn.disabled = true;
-      });
-    });
   </script>
 {% endblock inline_javascript %}

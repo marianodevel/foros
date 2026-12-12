@@ -58,6 +58,22 @@ def tablero_causas(request):
     )
 
 
+def _render_panel_oob(request, causa: Causa):
+    """Renderiza el panel de la causa y su ítem en el índice (OOB) para HTMX."""
+    celdas = list(
+        causa.celdas_tablero.select_related("evento_origen").order_by(
+            "orden",
+            F("fecha").asc(nulls_last=True),
+            "creado",
+        ),
+    )
+    return render(
+        request,
+        "core/tablero.html#toggle_inactiva_oob",
+        {"causa": causa, "celdas": celdas},
+    )
+
+
 @login_required
 @require_POST
 def tablero_celda_crear(request, causa_pk: int):
@@ -66,6 +82,8 @@ def tablero_celda_crear(request, causa_pk: int):
     form = CeldaTableroForm(request.POST)
     if not form.is_valid():
         messages.error(request, "Revisá los datos de la celda.")
+        if request.headers.get("HX-Request"):
+            return _render_panel_oob(request, causa)
         return redirect("core:tablero_causas")
 
     with transaction.atomic():
@@ -76,6 +94,8 @@ def tablero_celda_crear(request, causa_pk: int):
         celda.evento_origen = crear_evento_para_celda(celda, request.user)
         celda.save()
 
+    if request.headers.get("HX-Request"):
+        return _render_panel_oob(request, causa)
     messages.success(request, "Celda agregada al tablero y registrada en agenda.")
     return redirect("core:tablero_causas")
 
@@ -97,6 +117,8 @@ def tablero_celda_editar(request, pk: int):
                 celda.actualizado_por = request.user
                 celda.save(update_fields=["color", "actualizado", "actualizado_por"])
                 sincronizar_evento_desde_celda(celda, request.user)
+            if request.headers.get("HX-Request"):
+                return _render_panel_oob(request, celda.causa)
             messages.success(request, "Color actualizado.")
         else:
             messages.error(request, "Color inválido.")
@@ -109,9 +131,13 @@ def tablero_celda_editar(request, pk: int):
             celda_actualizada.actualizado_por = request.user
             celda_actualizada.save()
             sincronizar_evento_desde_celda(celda_actualizada, request.user)
+        if request.headers.get("HX-Request"):
+            return _render_panel_oob(request, celda_actualizada.causa)
         messages.success(request, "Celda actualizada.")
     else:
         messages.error(request, "No se pudo actualizar la celda.")
+        if request.headers.get("HX-Request"):
+            return _render_panel_oob(request, celda.causa)
     return redirect("core:tablero_causas")
 
 
@@ -123,7 +149,10 @@ def tablero_celda_eliminar(request, pk: int):
         CeldaTablero.objects.filter(causa__in=causas_visibles(request.user)),
         pk=pk,
     )
+    causa = celda.causa
     eliminar_celda_y_evento(celda)
+    if request.headers.get("HX-Request"):
+        return _render_panel_oob(request, causa)
     messages.success(request, "Celda eliminada del tablero.")
     return redirect("core:tablero_causas")
 
@@ -224,6 +253,8 @@ def tablero_reordenar_celda(request, pk: int):
     for pos, c in enumerate(celdas, start=1):
         if c.orden != pos:
             CeldaTablero.objects.filter(pk=c.pk).update(orden=pos)
+    if request.headers.get("HX-Request"):
+        return _render_panel_oob(request, celda.causa)
     return redirect("core:tablero_causas")
 
 
@@ -234,9 +265,23 @@ def tablero_toggle_inactiva(request, causa_pk: int):
     causa = get_object_or_404(causas_visibles(request.user), pk=causa_pk)
     causa.inactiva_tablero = not causa.inactiva_tablero
     causa.save(update_fields=["inactiva_tablero", "actualizado"])
+    if request.headers.get("HX-Request"):
+        return _render_panel_oob(request, causa)
     estado = "inactiva" if causa.inactiva_tablero else "activa"
     messages.success(request, f"Causa marcada como {estado} en el tablero.")
     return redirect("core:tablero_causas")
+
+
+def _leer_orden_y_causa(request) -> tuple[list[int], int | None]:
+    if request.content_type == "application/json":
+        data = json.loads(request.body)
+        orden = [int(pk) for pk in data.get("orden", [])]
+        causa_pk = int(data["causa_pk"]) if "causa_pk" in data else None
+        return orden, causa_pk
+    orden = [int(pk) for pk in request.POST.getlist("orden")]
+    causa_raw = request.POST.get("causa_pk")
+    causa_pk = int(causa_raw) if causa_raw is not None else None
+    return orden, causa_pk
 
 
 @login_required
@@ -244,8 +289,7 @@ def tablero_toggle_inactiva(request, causa_pk: int):
 def tablero_reordenar_columnas_json(request):
     """Persiste el orden de columnas enviado por drag & drop."""
     try:
-        data = json.loads(request.body)
-        orden = [int(pk) for pk in data.get("orden", [])]
+        orden, _ = _leer_orden_y_causa(request)
     except (ValueError, TypeError, json.JSONDecodeError):
         return JsonResponse({"ok": False, "error": "Datos inválidos"}, status=400)
 
@@ -265,9 +309,9 @@ def tablero_reordenar_columnas_json(request):
 def tablero_reordenar_celdas_json(request):
     """Persiste el orden de celdas dentro de una misma columna."""
     try:
-        data = json.loads(request.body)
-        causa_pk = int(data["causa_pk"])
-        orden = [int(pk) for pk in data.get("orden", [])]
+        orden, causa_pk = _leer_orden_y_causa(request)
+        if causa_pk is None:
+            return JsonResponse({"ok": False, "error": "Datos inválidos"}, status=400)
     except (KeyError, ValueError, TypeError, json.JSONDecodeError):
         return JsonResponse({"ok": False, "error": "Datos inválidos"}, status=400)
 

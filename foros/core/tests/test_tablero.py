@@ -196,3 +196,81 @@ def test_sync_bidireccional_tablero_y_agenda(client):
     client.post(reverse("core:tablero_celda_eliminar", args=[celda.pk]))
     assert not CeldaTablero.objects.filter(pk=celda.pk).exists()
     assert not Evento.objects.filter(pk=evento.pk).exists()
+
+
+def test_tablero_toggle_inactiva_htmx(client):
+    user = UserFactory(is_superuser=True)
+    client.force_login(user)
+    causa = Causa.objects.create(numero="600/2026", caratula="Inactiva Test")
+
+    resp = client.post(
+        reverse("core:tablero_toggle_inactiva", args=[causa.pk]),
+        HTTP_HX_REQUEST="true",
+    )
+    assert resp.status_code == 200
+    contenido = resp.content.decode()
+    assert "<html" not in contenido
+    assert 'hx-swap-oob="outerHTML"' in contenido
+    assert "Inactiva" in contenido
+    causa.refresh_from_db()
+    assert causa.inactiva_tablero is True
+
+
+def test_tablero_crud_y_orden_via_htmx(client):
+    user = UserFactory(is_superuser=True)
+    client.force_login(user)
+    causa = Causa.objects.create(numero="650/2026", caratula="HTMX CRUD")
+
+    # Crear vía HTMX devuelve partial OOB sin recargar
+    resp_crear = client.post(
+        reverse("core:tablero_celda_crear", args=[causa.pk]),
+        {
+            "titulo": "Escrito HTMX",
+            "descripcion": "Detalle HTMX",
+            "fecha": "2026-12-20",
+            "color": ColorTablero.ROJO,
+        },
+        HTTP_HX_REQUEST="true",
+    )
+    assert resp_crear.status_code == 200
+    assert "<html" not in resp_crear.content.decode()
+    assert "Escrito HTMX" in resp_crear.content.decode()
+    celda = CeldaTablero.objects.get(causa=causa)
+
+    # Editar vía HTMX
+    resp_edit = client.post(
+        reverse("core:tablero_celda_editar", args=[celda.pk]),
+        {
+            "titulo": "Escrito editado HTMX",
+            "descripcion": "Detalle 2",
+            "fecha": "2026-12-21",
+            "color": ColorTablero.AZUL,
+        },
+        HTTP_HX_REQUEST="true",
+    )
+    assert resp_edit.status_code == 200
+    assert "Escrito editado HTMX" in resp_edit.content.decode()
+
+    # Reordenar vía form-data (htmx.ajax)
+    celda2 = CeldaTablero.objects.create(
+        causa=causa,
+        titulo="Segunda",
+        color=ColorTablero.ROJO,
+    )
+    resp_ord = client.post(
+        reverse("core:tablero_reordenar_celdas_json"),
+        {"causa_pk": causa.pk, "orden": [celda2.pk, celda.pk]},
+        HTTP_HX_REQUEST="true",
+    )
+    assert resp_ord.status_code == 200
+    celda.refresh_from_db()
+    celda2.refresh_from_db()
+    assert celda2.orden < celda.orden
+
+    # Eliminar vía HTMX
+    resp_del = client.post(
+        reverse("core:tablero_celda_eliminar", args=[celda.pk]),
+        HTTP_HX_REQUEST="true",
+    )
+    assert resp_del.status_code == 200
+    assert not CeldaTablero.objects.filter(pk=celda.pk).exists()
