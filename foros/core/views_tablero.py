@@ -205,6 +205,7 @@ def tablero_importar_eventos(request, causa_pk: int):
                 color=color,
                 evento_origen=evento,
                 creado_por=request.user,
+                actualizado_por=request.user,
             ),
         )
     if nuevas:
