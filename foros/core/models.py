@@ -247,7 +247,7 @@ class CausaContacto(models.Model):
 
 
 class CeldaTablero(RegistroAuditado):
-    """Celda (pendiente o movimiento) dentro de la columna de una causa en el tablero."""
+    """Celda (pendiente o movimiento) de una causa en el tablero."""
 
     causa = models.ForeignKey(
         Causa,

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from datetime import time
-import json
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -110,6 +110,14 @@ def tablero_celda_editar(request, pk: int):
         if nuevo_color in ColorTablero.values:
             celda.color = nuevo_color
             celda.save(update_fields=["color", "actualizado"])
+            if celda.evento_origen_id:
+                Evento.objects.filter(pk=celda.evento_origen_id).update(
+                    estado=(
+                        EstadoActividad.CUMPLIDO
+                        if nuevo_color == ColorTablero.VERDE
+                        else EstadoActividad.PENDIENTE
+                    ),
+                )
             messages.success(request, "Color actualizado.")
         else:
             messages.error(request, "Color inválido.")
@@ -117,7 +125,24 @@ def tablero_celda_editar(request, pk: int):
 
     form = CeldaTableroForm(request.POST, instance=celda)
     if form.is_valid():
-        form.save()
+        celda_actualizada = form.save()
+        if celda_actualizada.evento_origen_id:
+            campos_evento: dict = {
+                "titulo": celda_actualizada.titulo,
+                "notas": celda_actualizada.descripcion,
+                "estado": (
+                    EstadoActividad.CUMPLIDO
+                    if celda_actualizada.color == ColorTablero.VERDE
+                    else EstadoActividad.PENDIENTE
+                ),
+            }
+            if celda_actualizada.fecha:
+                campos_evento["inicio"] = timezone.make_aware(
+                    datetime.combine(celda_actualizada.fecha, time(9, 0)),
+                )
+            Evento.objects.filter(pk=celda_actualizada.evento_origen_id).update(
+                **campos_evento,
+            )
         messages.success(request, "Celda actualizada.")
     else:
         messages.error(request, "No se pudo actualizar la celda.")
@@ -143,7 +168,10 @@ def tablero_importar_eventos(request, causa_pk: int):
     """Importa cualquier evento de agenda de la causa que aún no esté en el tablero."""
     causa = get_object_or_404(causas_visibles(request.user), pk=causa_pk)
     eventos_existentes = set(
-        CeldaTablero.objects.filter(causa=causa, evento_origen__isnull=False).values_list(
+        CeldaTablero.objects.filter(
+            causa=causa,
+            evento_origen__isnull=False,
+        ).values_list(
             "evento_origen_id",
             flat=True,
         ),
@@ -255,9 +283,13 @@ def tablero_reordenar_columnas_json(request):
         return JsonResponse({"ok": False, "error": "Datos inválidos"}, status=400)
 
     visibles = set(causas_visibles(request.user).values_list("pk", flat=True))
-    for pos, pk in enumerate(orden, start=1):
-        if pk in visibles:
-            Causa.objects.filter(pk=pk).update(orden_tablero=pos)
+    causas_a_actualizar = [
+        Causa(pk=pk, orden_tablero=pos)
+        for pos, pk in enumerate(orden, start=1)
+        if pk in visibles
+    ]
+    if causas_a_actualizar:
+        Causa.objects.bulk_update(causas_a_actualizar, ["orden_tablero"])
     return JsonResponse({"ok": True})
 
 
@@ -273,6 +305,17 @@ def tablero_reordenar_celdas_json(request):
         return JsonResponse({"ok": False, "error": "Datos inválidos"}, status=400)
 
     causa = get_object_or_404(causas_visibles(request.user), pk=causa_pk)
-    for pos, pk in enumerate(orden, start=1):
-        CeldaTablero.objects.filter(pk=pk, causa=causa).update(orden=pos)
+    validas = set(
+        CeldaTablero.objects.filter(causa=causa, pk__in=orden).values_list(
+            "pk",
+            flat=True,
+        ),
+    )
+    celdas_a_actualizar = [
+        CeldaTablero(pk=pk, orden=pos)
+        for pos, pk in enumerate(orden, start=1)
+        if pk in validas
+    ]
+    if celdas_a_actualizar:
+        CeldaTablero.objects.bulk_update(celdas_a_actualizar, ["orden"])
     return JsonResponse({"ok": True})
