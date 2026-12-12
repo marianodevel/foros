@@ -67,8 +67,13 @@ def _secretaria(juzgado: Contacto | None, nombre: str | None) -> Secretaria | No
     return secretaria
 
 
-def espejar_expediente(expediente: Expediente) -> Causa:
-    sistema = sistema_siped()
+def espejar_expediente(
+    expediente: Expediente,
+    *,
+    sistema: SistemaExterno | None = None,
+    usuarios_ids: list[int] | None = None,
+) -> Causa:
+    sistema = sistema or sistema_siped()
     juzgado = _juzgado(expediente.dependencia)
     secretaria = _secretaria(juzgado, expediente.secretaria)
 
@@ -86,13 +91,22 @@ def espejar_expediente(expediente: Expediente) -> Causa:
         },
     )
 
-    usuarios = get_user_model().objects.filter(
-        cuentas_externas__sistema=sistema,
-        cuentas_externas__identificador=expediente.usuario_asignado,
-        cuentas_externas__activo=True,
-    )
-    for usuario in usuarios:
-        CausaUsuario.objects.get_or_create(causa=causa, usuario=usuario)
+    if usuarios_ids is None:
+        usuarios_ids = list(
+            get_user_model()
+            .objects.filter(
+                cuentas_externas__sistema=sistema,
+                cuentas_externas__identificador=expediente.usuario_asignado,
+                cuentas_externas__activo=True,
+            )
+            .values_list("pk", flat=True),
+        )
+
+    if usuarios_ids:
+        CausaUsuario.objects.bulk_create(
+            [CausaUsuario(causa=causa, usuario_id=uid) for uid in usuarios_ids],
+            ignore_conflicts=True,
+        )
 
     return causa
 
@@ -108,11 +122,22 @@ def espejar_expedientes_de_cuenta(cuenta: CuentaExterna) -> int:
 
     from foros.siped.models import Expediente  # noqa: PLC0415
 
+    sistema = cuenta.sistema
+    usuarios_ids = list(
+        get_user_model()
+        .objects.filter(
+            cuentas_externas__sistema=sistema,
+            cuentas_externas__identificador=cuenta.identificador,
+            cuentas_externas__activo=True,
+        )
+        .values_list("pk", flat=True),
+    )
+
     expedientes = Expediente.objects.filter(
         usuario_asignado=cuenta.identificador,
     )
     total = 0
     for expediente in expedientes.iterator():
-        espejar_expediente(expediente)
+        espejar_expediente(expediente, sistema=sistema, usuarios_ids=usuarios_ids)
         total += 1
     return total
