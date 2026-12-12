@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from itertools import chain
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db.models import CharField
+from django.db.models import Value
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
 from django.shortcuts import render
@@ -94,8 +95,28 @@ def agenda_lista(request):
     elif tipo == "citas":
         eventos = eventos.none()
 
-    actividades = sorted(chain(eventos, citas), key=lambda a: (a.inicio, a.pk))
-    pagina = Paginator(actividades, POR_PAGINA).get_page(request.GET.get("page"))
+    eventos_vals = eventos.annotate(
+        tipo_reg=Value("evento", output_field=CharField()),
+    ).values("pk", "inicio", "tipo_reg")
+    citas_vals = citas.annotate(
+        tipo_reg=Value("cita", output_field=CharField()),
+    ).values("pk", "inicio", "tipo_reg")
+    combinado = eventos_vals.union(citas_vals, all=True).order_by("inicio", "pk")
+
+    pagina = Paginator(combinado, POR_PAGINA).get_page(request.GET.get("page"))
+    items_pagina = list(pagina.object_list)
+    evento_ids = [i["pk"] for i in items_pagina if i["tipo_reg"] == "evento"]
+    cita_ids = [i["pk"] for i in items_pagina if i["tipo_reg"] == "cita"]
+    eventos_map = (
+        eventos.filter(pk__in=evento_ids).in_bulk() if evento_ids else {}
+    )
+    citas_map = citas.filter(pk__in=cita_ids).in_bulk() if cita_ids else {}
+    pagina.object_list = [
+        eventos_map[i["pk"]] if i["tipo_reg"] == "evento" else citas_map[i["pk"]]
+        for i in items_pagina
+        if (i["tipo_reg"] == "evento" and i["pk"] in eventos_map)
+        or (i["tipo_reg"] == "cita" and i["pk"] in citas_map)
+    ]
 
     contexto = {
         "pagina": pagina,
