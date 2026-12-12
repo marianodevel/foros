@@ -19,21 +19,31 @@
         grid-template-columns: 1fr;
         height: auto;
       }
+      .causas-indice {
+        max-height: 38vh;
+      }
+    }
+
+    @media (max-width: 575.98px) {
+      .tablero-main-header,
+      .tablero-main-body {
+        padding: 0.75rem;
+      }
     }
 
     .tablero-sidebar {
       display: flex;
       flex-direction: column;
-      background-color: #f8f9fa;
-      border: 1px solid #dee2e6;
-      border-radius: 0.5rem;
+      background-color: var(--foros-surface-subtle);
+      border: 1px solid var(--foros-border-default);
+      border-radius: var(--foros-radius-md);
       overflow: hidden;
     }
 
     .tablero-sidebar-header {
       padding: 0.75rem;
-      background-color: #ffffff;
-      border-bottom: 1px solid #dee2e6;
+      background-color: var(--foros-surface-base);
+      border-bottom: 1px solid var(--foros-border-default);
     }
 
     .causas-indice {
@@ -65,8 +75,8 @@
     }
 
     .causa-item-inactiva {
-      opacity: 0.65;
-      background-color: #f1f3f5;
+      background-color: var(--foros-surface-muted);
+      border-color: var(--foros-border-default);
     }
 
     .tablero-main {
@@ -111,26 +121,26 @@
     }
 
     .celda-rojo {
-      background-color: #fff5f5;
-      border-color: #f5c2c7;
+      background-color: var(--foros-state-pending-bg);
+      border-color: var(--foros-state-pending-border);
       color: #58151c;
     }
 
     .celda-verde {
-      background-color: #f0fdf4;
-      border-color: #badbcc;
+      background-color: var(--foros-state-done-bg);
+      border-color: var(--foros-state-done-border);
       color: #0f5132;
     }
 
     .celda-azul {
-      background-color: #eff6ff;
-      border-color: #b6d4fe;
+      background-color: var(--foros-state-waiting-bg);
+      border-color: var(--foros-state-waiting-border);
       color: #084298;
     }
 
     .celda-gris {
-      background-color: #f1f3f5;
-      border-color: #d3d6d8;
+      background-color: var(--foros-state-archived-bg);
+      border-color: var(--foros-state-archived-border);
       color: #41464b;
     }
 
@@ -176,6 +186,7 @@
             <div class="d-flex align-items-center gap-2">
               <h1 class="h5 mb-0">Causas</h1>
               <span class="badge text-bg-light border" id="contadorCausas">{{ causas|length }}</span>
+              <span class="small text-muted d-none" id="estadoGuardadoTablero" aria-live="polite"></span>
             </div>
             <a href="{% url 'core:causa_crear' %}" class="btn btn-primary btn-sm">
               <i class="bi bi-plus-lg"></i> Nueva
@@ -186,7 +197,7 @@
             <input type="search"
                    class="form-control"
                    id="buscadorTablero"
-                   placeholder="Buscar causa o expediente..."
+                   placeholder="Buscar causa o expediente... ( / )"
                    aria-label="Buscar causa" />
           </div>
           <div class="d-flex justify-content-between small">
@@ -203,17 +214,20 @@
 
         <div class="causas-indice" id="causasIndice">
           {% for causa in causas %}
+            {% with total_celdas=causa.celdas_tablero.all|length %}
             <div class="causa-item {% if causa.inactiva_tablero %}causa-item-inactiva{% endif %} {% if forloop.first %}active{% endif %}"
+                 role="button"
+                 tabindex="0"
                  data-causa-pk="{{ causa.pk }}"
                  data-inactiva="{{ causa.inactiva_tablero|yesno:'1,0' }}"
-                 data-celdas-count="{{ causa.celdas_tablero.all|length }}"
+                 data-celdas-count="{{ total_celdas }}"
                  data-search="{{ causa.caratula|lower }} {{ causa.numero|lower }}">
               <div class="d-flex justify-content-between align-items-start gap-2">
                 <div class="small fw-semibold lh-sm text-truncate" style="max-width: 220px;" title="{{ causa.caratula }}">
                   {{ causa.caratula|default:"Sin carátula" }}
                 </div>
-                <span class="badge rounded-pill {% if causa.celdas_tablero.all|length > 0 %}text-bg-danger{% else %}text-bg-light border text-muted{% endif %}">
-                  {{ causa.celdas_tablero.all|length }}
+                <span class="badge rounded-pill {% if total_celdas > 0 %}text-bg-danger{% else %}text-bg-light border text-muted{% endif %}">
+                  {{ total_celdas }}
                 </span>
               </div>
               <div class="d-flex justify-content-between align-items-center mt-1">
@@ -223,7 +237,14 @@
                 {% endif %}
               </div>
             </div>
+            {% endwith %}
           {% endfor %}
+          <div class="text-muted small text-center py-4 d-none" id="sinResultadosIndice">
+            <div>Ninguna causa coincide con los filtros.</div>
+            <button type="button" class="btn btn-link btn-sm mt-1 p-0" id="btnLimpiarFiltros">
+              Limpiar filtros
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -257,7 +278,8 @@
                     <button class="btn btn-sm btn-outline-secondary"
                             type="button"
                             data-bs-toggle="dropdown"
-                            aria-expanded="false">
+                            aria-expanded="false"
+                            aria-label="Más acciones">
                       <i class="bi bi-three-dots-vertical"></i>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm">
@@ -294,6 +316,8 @@
               <div class="celdas-lista" data-causa-pk="{{ causa.pk }}">
                 {% for celda in causa.celdas_tablero.all %}
                   <div class="celda-card celda-{{ celda.color }}"
+                       role="button"
+                       tabindex="0"
                        data-bs-toggle="modal"
                        data-bs-target="#modalDetalleCelda"
                        data-celda-pk="{{ celda.pk }}"
@@ -411,23 +435,77 @@
     const csrfToken = "{{ csrf_token }}";
     const causasIndice = document.getElementById("causasIndice");
 
-    function seleccionarCausa(causaPk) {
+    function inicializarSortableCeldas(panel) {
+      const lista = panel?.querySelector(".celdas-lista");
+      if (!lista || lista.dataset.sortableInit === "1" || typeof Sortable === "undefined") {
+        return;
+      }
+      lista.dataset.sortableInit = "1";
+      Sortable.create(lista, {
+        animation: 150,
+        draggable: ".celda-card",
+        onEnd: () => {
+          const causaPk = lista.getAttribute("data-causa-pk");
+          const orden = Array.from(lista.querySelectorAll(".celda-card"))
+            .map((el) => el.getAttribute("data-celda-pk"));
+          guardarOrden("{% url 'core:tablero_reordenar_celdas_json' %}", {
+            causa_pk: causaPk,
+            orden,
+          });
+        },
+      });
+    }
+
+    function seleccionarCausa(causaPk, scrollEnMovil = false) {
       document.querySelectorAll(".causa-item").forEach((item) => {
         item.classList.toggle("active", item.getAttribute("data-causa-pk") === causaPk);
       });
       document.querySelectorAll(".causa-panel").forEach((panel) => {
-        panel.classList.toggle("d-none", panel.getAttribute("data-panel-causa-pk") !== causaPk);
+        const esActiva = panel.getAttribute("data-panel-causa-pk") === causaPk;
+        panel.classList.toggle("d-none", !esActiva);
+        if (esActiva) {
+          inicializarSortableCeldas(panel);
+          panel.classList.remove("foros-panel-reveal");
+          void panel.offsetWidth;
+          panel.classList.add("foros-panel-reveal");
+        }
       });
-      localStorage.setItem("tablero_causa_activa", causaPk);
+      try {
+        localStorage.setItem("tablero_causa_activa", causaPk);
+      } catch {}
+      if (scrollEnMovil && window.innerWidth < 992) {
+        document.querySelector(".tablero-main")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }
     }
 
     document.querySelectorAll(".causa-item").forEach((item) => {
       item.addEventListener("click", () => {
-        seleccionarCausa(item.getAttribute("data-causa-pk"));
+        seleccionarCausa(item.getAttribute("data-causa-pk"), true);
+      });
+      item.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          seleccionarCausa(item.getAttribute("data-causa-pk"), true);
+        }
       });
     });
 
-    const guardada = localStorage.getItem("tablero_causa_activa");
+    document.querySelectorAll(".celda-card").forEach((card) => {
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          card.click();
+        }
+      });
+    });
+
+    let guardada = null;
+    try {
+      guardada = localStorage.getItem("tablero_causa_activa");
+    } catch {}
     if (guardada && document.querySelector(`.causa-item[data-causa-pk="${guardada}"]`)) {
       seleccionarCausa(guardada);
     }
@@ -437,6 +515,7 @@
     const toggleInactivas = document.getElementById("toggleOcultarInactivas");
     const toggleSoloCeldas = document.getElementById("toggleSoloConCeldas");
     const contadorCausas = document.getElementById("contadorCausas");
+    const sinResultadosIndice = document.getElementById("sinResultadosIndice");
 
     function aplicarFiltros() {
       const q = (buscador?.value || "").trim().toLowerCase();
@@ -461,13 +540,68 @@
       if (contadorCausas) {
         contadorCausas.textContent = visibles;
       }
+      if (sinResultadosIndice) {
+        sinResultadosIndice.classList.toggle("d-none", visibles > 0);
+      }
     }
+
+    document.getElementById("btnLimpiarFiltros")?.addEventListener("click", () => {
+      if (buscador) buscador.value = "";
+      if (toggleInactivas) toggleInactivas.checked = false;
+      if (toggleSoloCeldas) toggleSoloCeldas.checked = false;
+      aplicarFiltros();
+    });
 
     buscador?.addEventListener("input", aplicarFiltros);
     toggleInactivas?.addEventListener("change", aplicarFiltros);
     toggleSoloCeldas?.addEventListener("change", aplicarFiltros);
 
+    // Atajo "/" para enfocar el buscador y "Escape" para limpiar
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+        e.preventDefault();
+        buscador?.focus();
+        buscador?.select();
+      } else if (e.key === "Escape" && document.activeElement === buscador && buscador?.value) {
+        buscador.value = "";
+        aplicarFiltros();
+      }
+    });
+
     // Drag & Drop en índice de causas y en celdas
+    const estadoGuardado = document.getElementById("estadoGuardadoTablero");
+    let estadoTimer = null;
+
+    function mostrarEstado(texto, esError = false) {
+      if (!estadoGuardado) return;
+      clearTimeout(estadoTimer);
+      estadoGuardado.textContent = texto;
+      estadoGuardado.classList.remove("d-none", "text-muted", "text-danger", "text-success");
+      estadoGuardado.classList.add(esError ? "text-danger" : "text-muted");
+      if (texto !== "Guardando…") {
+        estadoTimer = setTimeout(() => estadoGuardado.classList.add("d-none"), 2000);
+      }
+    }
+
+    async function guardarOrden(url, payload) {
+      mostrarEstado("Guardando…");
+      try {
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        mostrarEstado("Guardado");
+      } catch {
+        mostrarEstado("Error al guardar", true);
+      }
+    }
+
     if (causasIndice && typeof Sortable !== "undefined") {
       Sortable.create(causasIndice, {
         animation: 150,
@@ -475,39 +609,15 @@
         onEnd: () => {
           const orden = Array.from(causasIndice.querySelectorAll(".causa-item"))
             .map((el) => el.getAttribute("data-causa-pk"));
-          fetch("{% url 'core:tablero_reordenar_columnas_json' %}", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "X-CSRFToken": csrfToken,
-            },
-            body: JSON.stringify({ orden }),
-          });
+          guardarOrden("{% url 'core:tablero_reordenar_columnas_json' %}", { orden });
         },
       });
     }
 
-    document.querySelectorAll(".celdas-lista").forEach((lista) => {
-      if (typeof Sortable !== "undefined") {
-        Sortable.create(lista, {
-          animation: 150,
-          draggable: ".celda-card",
-          onEnd: () => {
-            const causaPk = lista.getAttribute("data-causa-pk");
-            const orden = Array.from(lista.querySelectorAll(".celda-card"))
-              .map((el) => el.getAttribute("data-celda-pk"));
-            fetch("{% url 'core:tablero_reordenar_celdas_json' %}", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "X-CSRFToken": csrfToken,
-              },
-              body: JSON.stringify({ causa_pk: causaPk, orden }),
-            });
-          },
-        });
-      }
-    });
+    const panelInicial = document.querySelector(".causa-panel:not(.d-none)");
+    if (panelInicial) {
+      inicializarSortableCeldas(panelInicial);
+    }
 
     // Modales
     const modalCrear = document.getElementById("modalCrearCelda");
@@ -540,6 +650,14 @@
       if (confirm("¿Eliminar esta celda del tablero?")) {
         document.getElementById("formEliminarCelda").submit();
       }
+    });
+
+    ["formCrearCelda", "formEditarCelda"].forEach((id) => {
+      const form = document.getElementById(id);
+      form?.addEventListener("submit", () => {
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
+      });
     });
   </script>
 {% endblock inline_javascript %}

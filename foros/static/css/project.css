@@ -1,4 +1,251 @@
-/* Project-wide styles */
+/* Project-wide styles & Nord Design System tokens */
+:root {
+  /* Nord Palette */
+  --nord0: #2e3440;
+  --nord1: #3b4252;
+  --nord2: #434c5e;
+  --nord3: #4c566a;
+  --nord4: #d8dee9;
+  --nord5: #e5e9f0;
+  --nord6: #eceff4;
+  --nord8: #88c0d0;
+  --nord9: #81a1c1;
+  --nord10: #5e81ac;
+  --nord11: #bf616a;
+  --nord14: #a3be8c;
+
+  --foros-primary: var(--nord10);
+  --foros-primary-hover: #4c6d96;
+  --foros-surface-base: #ffffff;
+  --foros-surface-canvas: var(--nord6);
+  --foros-surface-subtle: var(--nord5);
+  --foros-surface-muted: var(--nord4);
+  --foros-border-default: var(--nord4);
+  --foros-text-primary: var(--nord0);
+  --foros-text-muted: var(--nord3);
+
+  --foros-state-pending: var(--nord11);
+  --foros-state-pending-bg: #fdf2f3;
+  --foros-state-pending-border: #e8b8bd;
+  --foros-state-done: #4f7742;
+  --foros-state-done-bg: #f3f8ef;
+  --foros-state-done-border: #c5d9b6;
+  --foros-state-waiting: var(--nord10);
+  --foros-state-waiting-bg: #eff4f9;
+  --foros-state-waiting-border: #bfd1e5;
+  --foros-state-archived: var(--nord3);
+  --foros-state-archived-bg: var(--nord5);
+  --foros-state-archived-border: var(--nord4);
+
+  --foros-radius-sm: 0.375rem;
+  --foros-radius-md: 0.5rem;
+  --foros-shadow-resting: 0 1px 2px rgba(46, 52, 64, 0.06);
+  --foros-shadow-hover: 0 4px 10px rgba(46, 52, 64, 0.12);
+
+  --foros-font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --foros-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Bootstrap 5 overrides */
+  --bs-primary: var(--nord10);
+  --bs-primary-rgb: 94, 129, 172;
+  --bs-body-bg: var(--nord6);
+  --bs-body-color: var(--nord0);
+  --bs-border-color: var(--nord4);
+  --bs-body-font-family: var(--foros-font-sans);
+}
+
+body {
+  font-family: var(--foros-font-sans);
+  background-color: var(--foros-surface-canvas);
+  color: var(--foros-text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, .h1, .h2, .h3, .h4, .h5 {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--nord0);
+}
+
+.navbar-foros {
+  background-color: var(--nord0);
+  border-bottom: 2px solid var(--nord10);
+}
+
+.navbar-foros .navbar-brand {
+  color: var(--nord6);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.navbar-foros .nav-link {
+  color: var(--nord4);
+}
+
+.navbar-foros .nav-link:hover,
+.navbar-foros .nav-link.active {
+  color: #ffffff;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--nord10);
+  --bs-btn-border-color: var(--nord10);
+  --bs-btn-hover-bg: var(--foros-primary-hover);
+  --bs-btn-hover-border-color: var(--foros-primary-hover);
+  --bs-btn-active-bg: var(--nord2);
+  --bs-btn-active-border-color: var(--nord2);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--nord10);
+  --bs-btn-border-color: var(--nord10);
+  --bs-btn-hover-bg: var(--nord10);
+  --bs-btn-hover-border-color: var(--nord10);
+}
+
+.card {
+  border-color: var(--foros-border-default);
+  box-shadow: var(--foros-shadow-resting);
+}
+
+.card-header {
+  background-color: var(--nord5);
+  color: var(--nord0);
+  border-bottom-color: var(--nord4);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nord Tables & Lists */
+.table-responsive {
+  background-color: var(--foros-surface-base);
+  border: 1px solid var(--foros-border-default);
+  border-radius: var(--foros-radius-md);
+  box-shadow: var(--foros-shadow-resting);
+}
+
+.table {
+  --bs-table-bg: var(--foros-surface-base);
+  --bs-table-hover-bg: var(--nord6);
+  --bs-table-border-color: var(--nord4);
+  margin-bottom: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.table > thead > tr > th {
+  background-color: var(--nord5);
+  color: var(--nord3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  border-bottom: 2px solid var(--nord4);
+  padding: 0.75rem 0.875rem;
+  white-space: nowrap;
+}
+
+.table > tbody > tr > td {
+  padding: 0.75rem 0.875rem;
+  vertical-align: middle;
+  text-align: left;
+  color: var(--nord0);
+}
+
+.table > tbody > tr:nth-of-type(even) > * {
+  background-color: #f6f8fb;
+}
+
+.table > tbody > tr:hover > * {
+  background-color: var(--nord6);
+}
+
+.table > tbody > tr:last-child > td {
+  border-bottom: 0;
+}
+
+.list-group {
+  --bs-list-group-bg: var(--foros-surface-base);
+  --bs-list-group-border-color: var(--nord4);
+  --bs-list-group-action-hover-bg: var(--nord6);
+  --bs-list-group-active-bg: var(--nord10);
+  --bs-list-group-active-border-color: var(--nord10);
+  border-radius: var(--foros-radius-md);
+  box-shadow: var(--foros-shadow-resting);
+}
+
+.list-group-item {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  color: var(--nord0);
+  transition: background-color 0.15s ease;
+}
+
+.list-group > .list-group-item:nth-of-type(even):not(.active) {
+  background-color: #f6f8fb;
+}
+
+.list-group > .list-group-item:hover:not(.active) {
+  background-color: var(--nord6);
+}
+
+/* Nord scrollbars & focus ring */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--nord4) transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--nord10);
+  outline-offset: 2px;
+}
+
+/* Purposeful motion (Operate mode) */
+.btn,
+.nav-link,
+.card {
+  transition:
+    background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes forosPanelReveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.foros-panel-reveal {
+  animation: forosPanelReveal 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (max-width: 767.98px) {
+  .table > thead > tr > th,
+  .table > tbody > tr > td {
+    padding: 0.5rem 0.625rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 .alert-debug {
   color: black;

@@ -1,6 +1,6 @@
-<section class="card mb-4 shadow-sm border-info" aria-labelledby="titulo-acceso-publico">
-  <div class="card-header bg-info text-dark">
-    <h2 id="titulo-acceso-publico" class="h6 mb-0 fw-bold">Acceso Público</h2>
+<section class="card mb-4" aria-labelledby="titulo-acceso-publico">
+  <div class="card-header" style="background-color: var(--nord5); color: var(--nord0);">
+    <h2 id="titulo-acceso-publico" class="h6 mb-0 fw-semibold">Acceso Público</h2>
   </div>
   <div class="card-body">
     <p class="small mb-3">Opción 1: Obtener índice completo de expedientes públicos por localidad.</p>
@@ -15,7 +15,7 @@
           aria-label="Sincronización masiva pública">
       {% csrf_token %}
       <div class="d-grid mb-2">
-        <button type="submit" class="btn btn-info btn-sm text-dark">
+        <button type="submit" class="btn btn-primary btn-sm">
           <i class="bi bi-globe me-1" aria-hidden="true"></i> Sincronización Masiva Pública
         </button>
       </div>
@@ -24,7 +24,7 @@
     {% comment %}R9: link de descarga del índice público, equivalente al que tenía Flask{% endcomment %}
     {% if existe_publico_csv %}
       <div class="mt-1 mb-3">
-        <a href="{% url 'siped:exportar_publicos' %}" class="btn btn-outline-info btn-sm text-dark w-100">
+        <a href="{% url 'siped:exportar_publicos' %}" class="btn btn-outline-primary btn-sm w-100">
           <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i> Descargar índice público (CSV)
         </a>
       </div>

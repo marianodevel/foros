@@ -1,30 +1,30 @@
 :root {
   color-scheme: light dark;
 
-  --fondo: #f5f7fb;
+  --fondo: #eceff4;
   --superficie: #ffffff;
-  --superficie-2: #eef2f9;
-  --texto: #111827;
-  --texto-suave: #4b5563;
-  --borde: #dce3f0;
+  --superficie-2: #e5e9f0;
+  --texto: #2e3440;
+  --texto-suave: #4c566a;
+  --borde: #d8dee9;
 
-  --primario: #1e40af;
-  --primario-oscuro: #1e3a8a;
-  --primario-suave: #e8eefc;
+  --primario: #5e81ac;
+  --primario-oscuro: #4c6d96;
+  --primario-suave: #eff4f9;
   --sobre-primario: #ffffff;
-  --enlace: #1e40af;
-  --foco: #1e40af;
+  --enlace: #5e81ac;
+  --foco: #5e81ac;
 
-  --acento: #b45309;
-  --exito: #15803d;
-  --exito-suave: #e6f4ec;
-  --error: #b91c1c;
-  --error-suave: #fdecea;
-  --aviso: #8a5a00;
-  --aviso-suave: #fdf3e2;
+  --acento: #d08770;
+  --exito: #4f7742;
+  --exito-suave: #f3f8ef;
+  --error: #bf616a;
+  --error-suave: #fdf2f3;
+  --aviso: #ebcb8b;
+  --aviso-suave: #fdf8ec;
 
-  --topbar-inicio: #1e40af;
-  --topbar-fin: #1e3a8a;
+  --topbar-inicio: #2e3440;
+  --topbar-fin: #3b4252;
 
   --sombra: 0 1px 2px rgba(16, 24, 40, .06), 0 8px 20px rgba(16, 24, 40, .06);
   --sombra-alta: 0 12px 30px rgba(16, 24, 40, .18);
