@@ -156,3 +156,43 @@ def test_tablero_drag_and_drop_json(client):
     cel1.refresh_from_db()
     cel2.refresh_from_db()
     assert cel2.orden < cel1.orden
+
+
+def test_sync_bidireccional_tablero_y_agenda(client):
+    user = UserFactory(is_superuser=True)
+    client.force_login(user)
+    causa = Causa.objects.create(numero="500/2026", caratula="Sync Test")
+
+    client.post(
+        reverse("core:tablero_celda_crear", args=[causa.pk]),
+        {
+            "titulo": "Original",
+            "descripcion": "Nota 1",
+            "fecha": "2026-12-20",
+            "color": ColorTablero.ROJO,
+        },
+    )
+    celda = CeldaTablero.objects.get(causa=causa)
+    evento = celda.evento_origen
+    assert evento is not None
+
+    # Editar desde agenda propaga al tablero
+    client.post(
+        reverse("agenda:evento_editar", args=[evento.pk]),
+        {
+            "causa": causa.pk,
+            "titulo": "Editado desde agenda",
+            "inicio": "2026-12-22T10:00",
+            "tipo": TipoEvento.OTRO,
+            "estado": EstadoActividad.CUMPLIDO,
+            "notas": "Nota 2",
+        },
+    )
+    celda.refresh_from_db()
+    assert celda.titulo == "Editado desde agenda"
+    assert celda.color == ColorTablero.VERDE
+
+    # Eliminar celda elimina el evento vinculado
+    client.post(reverse("core:tablero_celda_eliminar", args=[celda.pk]))
+    assert not CeldaTablero.objects.filter(pk=celda.pk).exists()
+    assert not Evento.objects.filter(pk=evento.pk).exists()

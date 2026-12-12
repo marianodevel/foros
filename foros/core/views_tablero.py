@@ -58,6 +58,32 @@ def tablero_causas(request):
     )
 
 
+def _estado_evento_para_color(color: str) -> str:
+    if color == ColorTablero.VERDE:
+        return EstadoActividad.CUMPLIDO
+    if color == ColorTablero.GRIS:
+        return EstadoActividad.CANCELADO
+    return EstadoActividad.PENDIENTE
+
+
+def _sincronizar_evento_desde_celda(celda: CeldaTablero, usuario) -> None:
+    """Propaga los cambios de una celda al evento vinculado en agenda."""
+    if not celda.evento_origen_id:
+        return
+    campos: dict = {
+        "titulo": celda.titulo,
+        "notas": celda.descripcion,
+        "estado": _estado_evento_para_color(celda.color),
+        "actualizado": timezone.now(),
+        "actualizado_por": usuario,
+    }
+    if celda.fecha:
+        campos["inicio"] = timezone.make_aware(
+            datetime.combine(celda.fecha, time(9, 0)),
+        )
+    Evento.objects.filter(pk=celda.evento_origen_id).update(**campos)
+
+
 @login_required
 @require_POST
 def tablero_celda_crear(request, causa_pk: int):
@@ -72,6 +98,7 @@ def tablero_celda_crear(request, causa_pk: int):
         celda: CeldaTablero = form.save(commit=False)
         celda.causa = causa
         celda.creado_por = request.user
+        celda.actualizado_por = request.user
 
         fecha_evento = celda.fecha or timezone.localdate()
         inicio_dt = timezone.make_aware(datetime.combine(fecha_evento, time(9, 0)))
@@ -80,14 +107,11 @@ def tablero_celda_crear(request, causa_pk: int):
             titulo=celda.titulo,
             inicio=inicio_dt,
             todo_el_dia=True,
-            estado=(
-                EstadoActividad.CUMPLIDO
-                if celda.color == ColorTablero.VERDE
-                else EstadoActividad.PENDIENTE
-            ),
+            estado=_estado_evento_para_color(celda.color),
             tipo=TipoEvento.OTRO,
             notas=celda.descripcion,
             creado_por=request.user,
+            actualizado_por=request.user,
         )
         celda.evento_origen = evento
         celda.save()
@@ -108,16 +132,11 @@ def tablero_celda_editar(request, pk: int):
     if "solo_color" in request.POST:
         nuevo_color = request.POST.get("color", "")
         if nuevo_color in ColorTablero.values:
-            celda.color = nuevo_color
-            celda.save(update_fields=["color", "actualizado"])
-            if celda.evento_origen_id:
-                Evento.objects.filter(pk=celda.evento_origen_id).update(
-                    estado=(
-                        EstadoActividad.CUMPLIDO
-                        if nuevo_color == ColorTablero.VERDE
-                        else EstadoActividad.PENDIENTE
-                    ),
-                )
+            with transaction.atomic():
+                celda.color = nuevo_color
+                celda.actualizado_por = request.user
+                celda.save(update_fields=["color", "actualizado", "actualizado_por"])
+                _sincronizar_evento_desde_celda(celda, request.user)
             messages.success(request, "Color actualizado.")
         else:
             messages.error(request, "Color inválido.")
@@ -125,24 +144,11 @@ def tablero_celda_editar(request, pk: int):
 
     form = CeldaTableroForm(request.POST, instance=celda)
     if form.is_valid():
-        celda_actualizada = form.save()
-        if celda_actualizada.evento_origen_id:
-            campos_evento: dict = {
-                "titulo": celda_actualizada.titulo,
-                "notas": celda_actualizada.descripcion,
-                "estado": (
-                    EstadoActividad.CUMPLIDO
-                    if celda_actualizada.color == ColorTablero.VERDE
-                    else EstadoActividad.PENDIENTE
-                ),
-            }
-            if celda_actualizada.fecha:
-                campos_evento["inicio"] = timezone.make_aware(
-                    datetime.combine(celda_actualizada.fecha, time(9, 0)),
-                )
-            Evento.objects.filter(pk=celda_actualizada.evento_origen_id).update(
-                **campos_evento,
-            )
+        with transaction.atomic():
+            celda_actualizada = form.save(commit=False)
+            celda_actualizada.actualizado_por = request.user
+            celda_actualizada.save()
+            _sincronizar_evento_desde_celda(celda_actualizada, request.user)
         messages.success(request, "Celda actualizada.")
     else:
         messages.error(request, "No se pudo actualizar la celda.")
@@ -152,12 +158,16 @@ def tablero_celda_editar(request, pk: int):
 @login_required
 @require_POST
 def tablero_celda_eliminar(request, pk: int):
-    """Elimina una celda del tablero."""
+    """Elimina una celda del tablero y su evento vinculado en agenda."""
     celda = get_object_or_404(
         CeldaTablero.objects.filter(causa__in=causas_visibles(request.user)),
         pk=pk,
     )
-    celda.delete()
+    with transaction.atomic():
+        evento_id = celda.evento_origen_id
+        celda.delete()
+        if evento_id:
+            Evento.objects.filter(pk=evento_id).delete()
     messages.success(request, "Celda eliminada del tablero.")
     return redirect("core:tablero_causas")
 

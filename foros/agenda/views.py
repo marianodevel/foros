@@ -12,6 +12,8 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
+from foros.core.constants import ColorTablero
+from foros.core.models import CeldaTablero
 from foros.core.permisos import causas_visibles
 from foros.core.permisos import citas_visibles
 from foros.core.permisos import eventos_visibles
@@ -152,6 +154,22 @@ def evento_formulario(request, pk: int | None = None):
         if evento.pk is None:
             evento.creado_por = request.user
         evento.save()
+        campos_celda: dict = {
+            "titulo": evento.titulo[:255],
+            "descripcion": evento.notas,
+            "fecha": (
+                timezone.localdate(evento.inicio)
+                if timezone.is_aware(evento.inicio)
+                else evento.inicio.date()
+            ),
+            "actualizado": timezone.now(),
+            "actualizado_por": request.user,
+        }
+        if evento.estado == EstadoActividad.CUMPLIDO:
+            campos_celda["color"] = ColorTablero.VERDE
+        elif evento.estado == EstadoActividad.CANCELADO:
+            campos_celda["color"] = ColorTablero.GRIS
+        CeldaTablero.objects.filter(evento_origen=evento).update(**campos_celda)
         messages.success(request, "Evento guardado.")
         return redirect("agenda:evento_detalle", pk=evento.pk)
 
