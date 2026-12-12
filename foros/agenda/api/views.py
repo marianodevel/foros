@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from drf_spectacular.utils import OpenApiParameter
+from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema_view
 from rest_framework.viewsets import ModelViewSet
 
 from foros.agenda.constants import EstadoActividad
@@ -7,6 +10,7 @@ from foros.agenda.constants import TipoEvento
 from foros.agenda.fechas import parsear_fecha
 from foros.core.permisos import citas_visibles
 from foros.core.permisos import eventos_visibles
+from foros.core.services_tablero import sincronizar_celdas_desde_evento
 
 from .serializers import CitaSerializer
 from .serializers import EventoSerializer
@@ -30,6 +34,18 @@ def _filtrar_comun(queryset, params):
     return queryset
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter("q", str, description="Busca por título."),
+            OpenApiParameter("estado", str, description="Filtra por estado."),
+            OpenApiParameter("desde", str, description="Fecha inicial (YYYY-MM-DD)."),
+            OpenApiParameter("hasta", str, description="Fecha final (YYYY-MM-DD)."),
+            OpenApiParameter("causa", int, description="Filtra por ID de causa."),
+            OpenApiParameter("tipo", str, description="Filtra por tipo de evento."),
+        ],
+    ),
+)
 class EventoViewSet(ModelViewSet):
     serializer_class = EventoSerializer
 
@@ -53,9 +69,21 @@ class EventoViewSet(ModelViewSet):
         )
 
     def perform_update(self, serializer) -> None:
-        serializer.save(actualizado_por=self.request.user)
+        evento = serializer.save(actualizado_por=self.request.user)
+        sincronizar_celdas_desde_evento(evento, self.request.user)
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter("q", str, description="Busca por título."),
+            OpenApiParameter("estado", str, description="Filtra por estado."),
+            OpenApiParameter("desde", str, description="Fecha inicial (YYYY-MM-DD)."),
+            OpenApiParameter("hasta", str, description="Fecha final (YYYY-MM-DD)."),
+            OpenApiParameter("contacto", int, description="Filtra por ID de contacto."),
+        ],
+    ),
+)
 class CitaViewSet(ModelViewSet):
     serializer_class = CitaSerializer
 

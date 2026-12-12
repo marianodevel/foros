@@ -5,9 +5,11 @@ from rest_framework.validators import UniqueTogetherValidator
 
 from foros.core.models import Causa
 from foros.core.models import CausaContacto
+from foros.core.models import CeldaTablero
 from foros.core.models import CuentaExterna
 from foros.core.models import RolContacto
 from foros.core.models import SistemaExterno
+from foros.siped.models import Movimiento
 
 
 class SistemaExternoSerializer(serializers.ModelSerializer[SistemaExterno]):
@@ -102,3 +104,40 @@ class CausaContactoSerializer(serializers.ModelSerializer[CausaContacto]):
                 message="Ese contacto ya está vinculado con ese rol.",
             ),
         ]
+
+
+class CeldaTableroSerializer(serializers.ModelSerializer[CeldaTablero]):
+    class Meta:
+        model = CeldaTablero
+        fields = [
+            "id",
+            "causa",
+            "titulo",
+            "descripcion",
+            "fecha",
+            "color",
+            "orden",
+            "evento_origen",
+            "creado",
+            "actualizado",
+        ]
+        read_only_fields = ["evento_origen", "creado", "actualizado"]
+
+
+class MovimientoSIPEDSerializer(serializers.ModelSerializer[Movimiento]):
+    class Meta:
+        model = Movimiento
+        fields = [
+            "id",
+            "codigo_escrito",
+            "tipo",
+            "estado",
+            "generado_por",
+            "descripcion",
+            "tasa",
+            "fecha_presentacion",
+            "fecha_firma",
+            "fecha_publicacion",
+            "link_escrito",
+        ]
+        read_only_fields = fields

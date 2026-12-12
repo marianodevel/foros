@@ -1,19 +1,29 @@
 from __future__ import annotations
 
+from drf_spectacular.utils import OpenApiParameter
+from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema_view
 from rest_framework.viewsets import ModelViewSet
 
 from foros.contactos.constants import TipoContacto
-from foros.contactos.models import Contacto
+from foros.core.permisos import contactos_visibles
 
 from .serializers import ContactoSerializer
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter("q", str, description="Busca por nombre."),
+            OpenApiParameter("tipo", str, description="Filtra por tipo de contacto."),
+        ],
+    ),
+)
 class ContactoViewSet(ModelViewSet):
     serializer_class = ContactoSerializer
-    queryset = Contacto.objects.all()
 
     def get_queryset(self):
-        contactos = super().get_queryset()
+        contactos = contactos_visibles(self.request.user)
         busqueda = self.request.query_params.get("q", "").strip()
         tipo = self.request.query_params.get("tipo", "")
         if busqueda:
