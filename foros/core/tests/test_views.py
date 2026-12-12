@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import UTC
+from datetime import datetime
 from http import HTTPStatus
 
 import pytest
@@ -14,6 +16,8 @@ from foros.core.models import CausaUsuario
 from foros.core.models import CuentaExterna
 from foros.core.models import RolContacto
 from foros.core.models import SistemaExterno
+from foros.siped.models import Expediente
+from foros.siped.models import Movimiento
 
 pytestmark = pytest.mark.django_db
 
@@ -288,3 +292,39 @@ def test_eliminar_cuenta_externa(client, user) -> None:
 
     assert respuesta.status_code == HTTPStatus.FOUND
     assert not CuentaExterna.objects.filter(pk=cuenta.pk).exists()
+
+
+def test_detalle_causa_con_movimientos_siped(client, user) -> None:
+    expediente = Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="999/2026",
+        caratula="PEREZ C/ GOMEZ S/ DAÑOS",
+    )
+    Movimiento.objects.create(
+        expediente=expediente,
+        tipo="Providencia",
+        descripcion="Téngase presente lo manifestado.",
+        fecha_publicacion=datetime(2026, 12, 10, 10, 0, tzinfo=UTC),
+    )
+    causa = Causa.objects.get(referencia_externa=str(expediente.pk))
+    user.is_superuser = True
+    user.save(update_fields=["is_superuser"])
+    client.force_login(user)
+
+    respuesta = client.get(reverse("core:causa_detalle", args=[causa.pk]))
+
+    assert respuesta.status_code == HTTPStatus.OK
+    assert respuesta.context["tab_inicial"] == "movimientos"
+    contenido = respuesta.content.decode()
+    assert "Téngase presente lo manifestado." in contenido
+
+
+def test_detalle_causa_sin_siped_abre_en_eventos(client, user, causa) -> None:
+    client.force_login(user)
+
+    respuesta = client.get(reverse("core:causa_detalle", args=[causa.pk]))
+
+    assert respuesta.status_code == HTTPStatus.OK
+    assert respuesta.context["tab_inicial"] == "eventos"
+    contenido = respuesta.content.decode()
+    assert "no está vinculada a un expediente sincronizado de SIPED" in contenido

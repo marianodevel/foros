@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import F
 from django.db.models import Q
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
 from django.shortcuts import render
@@ -15,6 +16,7 @@ from foros.contactos.constants import TipoContacto
 from foros.contactos.models import Contacto
 
 from .constants import EstadoCausa
+from .espejo import CODIGO_SIPED
 from .forms import CausaContactoForm
 from .forms import CausaForm
 from .forms import CuentaExternaForm
@@ -117,6 +119,42 @@ def _contexto_contactos(causa: Causa, form: CausaContactoForm | None = None):
     }
 
 
+def _expediente_y_movimientos_siped(causa: Causa):
+    """Devuelve el expediente SIPED y sus movimientos si la causa está vinculada."""
+    if (
+        not causa.sistema
+        or causa.sistema.codigo != CODIGO_SIPED
+        or not causa.referencia_externa.isdigit()
+    ):
+        return None, []
+
+    from foros.siped.models import Expediente  # noqa: PLC0415
+    from foros.siped.models import Movimiento  # noqa: PLC0415
+
+    expediente = Expediente.objects.filter(pk=int(causa.referencia_externa)).first()
+    if expediente is None:
+        return None, []
+
+    movimientos = (
+        Movimiento.objects.filter(expediente=expediente)
+        .annotate(
+            fecha_evento=Coalesce(
+                "fecha_publicacion",
+                "fecha_firma",
+                "fecha_presentacion",
+            ),
+        )
+        .prefetch_related("documentos")
+        .order_by(
+            F("fecha_evento").desc(nulls_last=True),
+            F("fecha_firma").desc(nulls_last=True),
+            F("fecha_presentacion").desc(nulls_last=True),
+            "-id",
+        )
+    )
+    return expediente, list(movimientos)
+
+
 @login_required
 def causa_detalle(request, pk: int):
     causa = get_object_or_404(
@@ -128,9 +166,13 @@ def causa_detalle(request, pk: int):
         ),
         pk=pk,
     )
+    expediente_siped, movimientos = _expediente_y_movimientos_siped(causa)
     contexto = _contexto_contactos(causa)
-    contexto["usuarios"] = causa.usuarios.select_related("usuario")
-    contexto["eventos"] = causa.eventos.order_by("inicio")
+    contexto["usuarios"] = list(causa.usuarios.select_related("usuario"))
+    contexto["eventos"] = list(causa.eventos.order_by("inicio"))
+    contexto["expediente_siped"] = expediente_siped
+    contexto["movimientos"] = movimientos
+    contexto["tab_inicial"] = "movimientos" if expediente_siped else "eventos"
     return render(request, "core/causa_detalle.html", contexto)
 
 
