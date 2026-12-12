@@ -1,6 +1,8 @@
 """Modelos de base de datos para la aplicación SIPED."""
 
 from django.db import models
+from django.db.models import F
+from django.db.models.functions import Coalesce
 
 
 class Expediente(models.Model):
@@ -103,6 +105,24 @@ class NovedadSIPED(models.Model):
         return f"{self.expediente.numero_expediente} - {self.get_tipo_display()}"
 
 
+class MovimientoQuerySet(models.QuerySet):
+    """Consultas reutilizables para movimientos de SIPED."""
+
+    def ordenados_por_evento(self):
+        return self.annotate(
+            fecha_evento=Coalesce(
+                "fecha_publicacion",
+                "fecha_firma",
+                "fecha_presentacion",
+            ),
+        ).order_by(
+            F("fecha_evento").desc(nulls_last=True),
+            F("fecha_firma").desc(nulls_last=True),
+            F("fecha_presentacion").desc(nulls_last=True),
+            "-id",
+        )
+
+
 class Movimiento(models.Model):
     """Modelo que representa un movimiento o escrito dentro de un expediente."""
 
@@ -153,6 +173,8 @@ class Movimiento(models.Model):
         help_text="Publicación en la intranet (hora de Argentina), ya convertida.",
     )
     link_escrito = models.CharField(max_length=500, null=True, blank=True)
+
+    objects = MovimientoQuerySet.as_manager()
 
     class Meta:
         db_table = "movimientos"

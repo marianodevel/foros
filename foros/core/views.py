@@ -5,7 +5,6 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import F
 from django.db.models import Q
-from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
 from django.shortcuts import render
@@ -137,20 +136,8 @@ def _expediente_y_movimientos_siped(causa: Causa):
 
     movimientos = (
         Movimiento.objects.filter(expediente=expediente)
-        .annotate(
-            fecha_evento=Coalesce(
-                "fecha_publicacion",
-                "fecha_firma",
-                "fecha_presentacion",
-            ),
-        )
+        .ordenados_por_evento()
         .prefetch_related("documentos")
-        .order_by(
-            F("fecha_evento").desc(nulls_last=True),
-            F("fecha_firma").desc(nulls_last=True),
-            F("fecha_presentacion").desc(nulls_last=True),
-            "-id",
-        )
     )
     return expediente, list(movimientos)
 
