@@ -325,8 +325,8 @@ CELERY_BEAT_SCHEDULE = {
     },
     "pjn-polling-cambios": {
         "task": "pjn.encolar_polling_cambios",
-        "schedule": crontab(minute="*/30"),
-        "options": {"expires": 25 * 60},
+        "schedule": crontab(minute="*/20"),
+        "options": {"expires": 15 * 60},
     },
     "users-purgar-clientes-expirados": {
         "task": "users.purgar_clientes_expirados",

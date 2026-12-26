@@ -242,6 +242,22 @@ def refrescar_token(
         raise SolicitudIncompletaPJN(msg) from exc
 
     if resp.status_code in (400, 401):
+        try:
+            err_data = resp.json()
+        except ValueError:
+            detalle = (resp.text or "")[:200]
+        else:
+            if isinstance(err_data, dict):
+                error = str(err_data.get("error") or "").strip()
+                desc = str(err_data.get("error_description") or "").strip()
+                detalle = f"{error}: {desc}".strip(": ") or str(err_data)[:200]
+            else:
+                detalle = str(err_data)[:200]
+        logger.warning(
+            "Keycloak rechazó refresh_token del PJN (HTTP %d): %s",
+            resp.status_code,
+            detalle,
+        )
         raise SesionPJNExpirada
 
     if resp.status_code != requests.codes.ok:

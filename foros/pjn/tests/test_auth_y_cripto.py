@@ -177,6 +177,10 @@ def test_refrescar_token_exitoso_y_expirado() -> None:
     assert nuevos["nombre_usuario"] == "DRA TEST"
 
     resp_400 = MagicMock(status_code=400)
+    resp_400.json.return_value = {
+        "error": "invalid_grant",
+        "error_description": "Session not active",
+    }
     session.post.return_value = resp_400
     with pytest.raises(SesionPJNExpirada):
         auth.refrescar_token({"refresh_token": "ref-vencido"}, session=session)
