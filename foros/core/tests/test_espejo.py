@@ -1,16 +1,26 @@
 from __future__ import annotations
 
+import importlib
+from datetime import UTC
 from datetime import date
+from datetime import datetime
 
 import pytest
+from django.apps import apps
 from django.core.management import call_command
 
+from foros.agenda.models import Evento
 from foros.contactos.constants import TipoContacto
 from foros.contactos.models import Contacto
 from foros.contactos.models import Secretaria
+from foros.core.constants import ColorTablero
+from foros.core.constants import TipoCausa
 from foros.core.espejo import espejar_expediente
 from foros.core.models import Causa
+from foros.core.models import CausaContacto
+from foros.core.models import CeldaTablero
 from foros.core.models import CuentaExterna
+from foros.core.models import RolContacto
 from foros.core.models import SistemaExterno
 from foros.siped.models import Expediente
 
@@ -247,3 +257,165 @@ def test_comando_filtra_por_usuario_de_intranet(expediente) -> None:
 
     assert Causa.objects.count() == 1
     assert Causa.objects.get().numero == "123/2024"
+
+
+@pytest.mark.parametrize("origen", ["PUBLICO", "BUSQUEDA_AVANZADA"])
+def test_expediente_no_privado_no_se_espeja(origen: str) -> None:
+    exp = Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="777/2026",
+        caratula="Consulta pública",
+        origen=origen,
+        dependencia="Juzgado Público 1",
+    )
+
+    assert not Causa.objects.filter(referencia_externa=str(exp.pk)).exists()
+    assert espejar_expediente(exp) is None
+    assert not Causa.objects.filter(referencia_externa=str(exp.pk)).exists()
+    assert not Contacto.objects.filter(nombre="Juzgado Público 1").exists()
+
+
+def test_crear_cuenta_solo_espeja_expedientes_privados(
+    expediente,
+    sistema_siped,
+    user,
+) -> None:
+    pub = Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="800/2026",
+        caratula="Público",
+        origen="PUBLICO",
+    )
+    busq = Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="801/2026",
+        caratula="Búsqueda avanzada",
+        origen="BUSQUEDA_AVANZADA",
+    )
+    Causa.objects.all().delete()
+
+    CuentaExterna.objects.create(
+        usuario=user,
+        sistema=sistema_siped,
+        identificador="jperez",
+    )
+
+    assert Causa.objects.filter(referencia_externa=str(expediente.pk)).exists()
+    assert not Causa.objects.filter(referencia_externa=str(pub.pk)).exists()
+    assert not Causa.objects.filter(referencia_externa=str(busq.pk)).exists()
+
+
+def test_comando_espejar_siped_ignora_no_privados(expediente) -> None:
+    Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="802/2026",
+        caratula="Público",
+        origen="PUBLICO",
+    )
+    Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="803/2026",
+        caratula="Búsqueda",
+        origen="BUSQUEDA_AVANZADA",
+    )
+    Causa.objects.all().delete()
+
+    call_command("espejar_siped")
+
+    assert list(Causa.objects.values_list("referencia_externa", flat=True)) == [
+        str(expediente.pk),
+    ]
+
+
+def test_migracion_limpia_causas_no_privadas_y_protege_datos_manuales(
+    expediente,
+    sistema_siped,
+) -> None:
+    modulo = importlib.import_module(
+        "foros.core.migrations.0008_eliminar_causas_siped_no_privadas",
+    )
+    limpiar = modulo.eliminar_causas_siped_no_privadas
+
+    def _crear_causa_espejada(exp: Expediente) -> Causa:
+        return Causa.objects.create(
+            sistema=sistema_siped,
+            referencia_externa=str(exp.pk),
+            tipo=TipoCausa.JUDICIAL,
+            numero=exp.numero_expediente,
+            caratula=exp.caratula,
+        )
+
+    pub_limpia = Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="900/2026",
+        caratula="Pública limpia",
+        origen="PUBLICO",
+    )
+    busq_limpia = Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="901/2026",
+        caratula="Búsqueda limpia",
+        origen="BUSQUEDA_AVANZADA",
+    )
+    pub_con_nota = Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="902/2026",
+        caratula="Pública con nota",
+        origen="PUBLICO",
+    )
+    pub_con_celda = Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="903/2026",
+        caratula="Pública con celda",
+        origen="PUBLICO",
+    )
+    pub_con_evento = Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="904/2026",
+        caratula="Pública con evento",
+        origen="PUBLICO",
+    )
+    pub_con_contacto = Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="905/2026",
+        caratula="Pública con contacto",
+        origen="PUBLICO",
+    )
+
+    c_pub_limpia = _crear_causa_espejada(pub_limpia)
+    c_busq_limpia = _crear_causa_espejada(busq_limpia)
+    c_nota = _crear_causa_espejada(pub_con_nota)
+    c_nota.notas = "Nota manual"
+    c_nota.save(update_fields=["notas"])
+
+    c_celda = _crear_causa_espejada(pub_con_celda)
+    CeldaTablero.objects.create(causa=c_celda, titulo="Tarea", color=ColorTablero.ROJO)
+
+    c_evento = _crear_causa_espejada(pub_con_evento)
+    Evento.objects.create(
+        causa=c_evento,
+        titulo="Audiencia",
+        inicio=datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
+    )
+
+    c_contacto = _crear_causa_espejada(pub_con_contacto)
+    contacto = Contacto.objects.create(
+        estudio=c_contacto.estudio,
+        tipo=TipoContacto.CLIENTE,
+        nombre="Cliente Test",
+    )
+    rol, _ = RolContacto.objects.get_or_create(
+        nombre="Cliente",
+        defaults={"tipo_contacto": TipoContacto.CLIENTE},
+    )
+    CausaContacto.objects.create(causa=c_contacto, contacto=contacto, rol=rol)
+
+    limpiar(apps, None)
+
+    assert not Causa.objects.filter(pk=c_pub_limpia.pk).exists()
+    assert not Causa.objects.filter(pk=c_busq_limpia.pk).exists()
+    assert Causa.objects.filter(referencia_externa=str(expediente.pk)).exists()
+    assert Causa.objects.filter(pk=c_nota.pk).exists()
+    assert Causa.objects.filter(pk=c_celda.pk).exists()
+    assert Causa.objects.filter(pk=c_evento.pk).exists()
+    assert Causa.objects.filter(pk=c_contacto.pk).exists()

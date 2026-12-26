@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from foros.siped.models import Expediente
 
 CODIGO_SIPED = "siped"
+ORIGEN_SIPED_PRIVADO = "PRIVADO"
 
 
 def sistema_siped() -> SistemaExterno:
@@ -75,7 +76,9 @@ def espejar_expediente(
     sistema: SistemaExterno | None = None,
     usuarios_ids: list[int] | None = None,
     estudio: Estudio | None = None,
-) -> Causa:
+) -> Causa | None:
+    if expediente.origen != ORIGEN_SIPED_PRIVADO:
+        return None
     sistema = sistema or sistema_siped()
     cuentas = list(
         CuentaExterna.objects.filter(
@@ -151,6 +154,7 @@ def espejar_expedientes_de_cuenta(cuenta: CuentaExterna) -> int:
 
     expedientes = Expediente.objects.filter(
         usuario_asignado=cuenta.identificador,
+        origen=ORIGEN_SIPED_PRIVADO,
     )
     total = 0
     for expediente in expedientes.iterator():

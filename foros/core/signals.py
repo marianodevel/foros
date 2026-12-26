@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
+from .espejo import ORIGEN_SIPED_PRIVADO
 from .espejo import espejar_expediente
 from .espejo import espejar_expedientes_de_cuenta
 from .models import CuentaExterna
@@ -20,7 +21,7 @@ def espejar_expediente_al_guardar(
     raw: bool = False,
     **kwargs,
 ) -> None:
-    if raw:
+    if raw or instance.origen != ORIGEN_SIPED_PRIVADO:
         return
     espejar_expediente(instance)
 
