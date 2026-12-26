@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% load static %}
+
 {% block title %}Acceso PJN — foros{% endblock title %}
 
 {% block bodyclass %}bg-body-tertiary{% endblock bodyclass %}
@@ -27,7 +29,17 @@
 
             <div class="mb-4">
               {{ form.password.label_tag }}
-              {{ form.password }}
+              <div class="input-group">
+                {{ form.password }}
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        id="revelar-password-pjn"
+                        data-target-input="{{ form.password.id_for_label }}"
+                        aria-label="Mostrar contraseña"
+                        aria-pressed="false">
+                  <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+              </div>
               {% if form.password.errors %}
                 <div class="text-danger small mt-1" id="error-password">{{ form.password.errors.0 }}</div>
               {% endif %}
@@ -49,3 +61,7 @@
     </div>
   </div>
 {% endblock content %}
+
+{% block inline_javascript %}
+  <script defer src="{% static 'pjn/js/pjn.js' %}"></script>
+{% endblock inline_javascript %}

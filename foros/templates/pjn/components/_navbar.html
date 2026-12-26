@@ -1,0 +1,42 @@
+<section class="card mb-4" aria-label="Conexión con PJN">
+  <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="fw-semibold">
+        <i class="bi bi-bank me-1" aria-hidden="true"></i>PJN (SCW)
+      </span>
+      <span class="small text-body-secondary">
+        CUIT: <strong class="font-mono-data">{{ cuit }}</strong>{% if sesion and sesion.nombre_usuario %} — {{ sesion.nombre_usuario }}{% endif %}
+      </span>
+      {% if sesion_activa %}
+        <span class="badge badge-nord-exito">Sesión activa</span>
+      {% else %}
+        <span class="badge badge-pendientes-nord">Sesión vencida</span>
+      {% endif %}
+    </div>
+    <div class="d-flex align-items-center flex-wrap gap-2">
+      {% if sesion_activa %}
+        <a href="{% url 'pjn:login' %}?renovar=1"
+           class="btn btn-sm btn-outline-secondary"
+           title="Volver a ingresar las credenciales del Portal PJN">
+          <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Renovar sesión
+        </a>
+      {% endif %}
+      <form method="post"
+            action="{% url 'pjn:logout' %}"
+            class="d-inline"
+            data-confirmar="¿Desconectar tu sesión del PJN? Se detendrá la revisión automática de novedades hasta que vuelvas a ingresar."
+            data-confirmar-titulo="Desconectar PJN"
+            data-confirmar-cta="Desconectar PJN">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-danger">Desconectar PJN</button>
+      </form>
+    </div>
+  </div>
+  {% if not sesion_activa %}
+    <div class="card-footer bg-danger-subtle text-danger-emphasis py-2 px-3 small d-flex flex-wrap justify-content-between align-items-center gap-2"
+         role="alert">
+      <span>La sesión del PJN expiró. Renovala para retomar la sincronización y el polling automático.</span>
+      <a href="{% url 'pjn:login' %}?renovar=1" class="btn btn-sm btn-danger">Volver a ingresar</a>
+    </div>
+  {% endif %}
+</section>

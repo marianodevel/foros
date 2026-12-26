@@ -72,6 +72,7 @@ class DetalleExterno:
     sistema_nombre: str
     numero: str
     link_detalle: str = ""
+    url_pdf_consolidado: str = ""
 
 
 @dataclass(frozen=True)

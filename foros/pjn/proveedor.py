@@ -22,6 +22,7 @@ from foros.core.sistemas import MovimientoExterno
 from .constants import CODIGO_PJN
 from .constants import NOMBRE_PJN
 from .models import ActuacionPJN
+from .models import DocumentoConsolidadoPJN
 from .models import ExpedientePJN
 from .models import NovedadPJN
 from .models import SesionPJN
@@ -129,11 +130,20 @@ class ProveedorPJN:
         if expediente is None:
             return None, []
 
+        doc_consolidado = DocumentoConsolidadoPJN.objects.filter(
+            expediente=expediente,
+        ).first()
+        url_pdf_consolidado = (
+            reverse("pjn:descargar_consolidado", args=[doc_consolidado.pk])
+            if doc_consolidado and doc_consolidado.archivo_disponible
+            else ""
+        )
         detalle = DetalleExterno(
             sistema_codigo=self.codigo,
             sistema_nombre=self.nombre,
             numero=expediente.clave,
             link_detalle=expediente.link_detalle,
+            url_pdf_consolidado=url_pdf_consolidado,
         )
         actuaciones_qs = ActuacionPJN.objects.filter(
             expediente=expediente,

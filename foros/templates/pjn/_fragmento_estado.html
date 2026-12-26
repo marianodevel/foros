@@ -1,0 +1,80 @@
+<div id="estado_{{ id_fase }}"
+     hx-get="{% url 'pjn:fragmento_estado' id_fase %}"
+     {% if estado.estado in 'PENDING,STARTED,RETRY,PROGRESS' %}
+     hx-trigger="every 3s, actualizar_estado_{{ id_fase }} from:body"
+     {% else %}
+     hx-trigger="actualizar_estado_{{ id_fase }} from:body"
+     {% endif %}
+     hx-swap="outerHTML"
+     {% if estado.estado == 'SUCCESS' and id_fase == 'fase_individual' %}
+     data-descarga-base="{% url 'pjn:descargar_consolidado_por_expediente' 0 %}"
+     data-descarga-select="id_expediente_seleccionado"
+     {% endif %}>
+  {% if estado.estado == 'IDLE' %}
+    {% if not ocultar_idle %}
+      <p class="small text-muted mb-0">Sin actividad reciente.</p>
+    {% endif %}
+  {% else %}
+    <div class="alert {% if estado.estado == 'SUCCESS' %}alert-success{% elif estado.estado == 'FAILURE' %}alert-danger{% elif estado.estado == 'REVOKED' %}alert-secondary{% else %}alert-info{% endif %} p-2 small mb-0"
+         {% if estado.estado == 'FAILURE' %}role="alert"{% else %}role="status"{% endif %}>
+      <div class="d-flex align-items-center justify-content-between gap-2">
+        <div>
+          {% if estado.estado in 'PENDING,STARTED,RETRY,PROGRESS' %}
+            <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+          {% endif %}
+          <strong>Estado:</strong>
+          {% if estado.estado == 'PENDING' %}En cola
+          {% elif estado.estado == 'STARTED' or estado.estado == 'PROGRESS' %}En ejecución
+          {% elif estado.estado == 'RETRY' %}Reintentando
+          {% elif estado.estado == 'SUCCESS' %}Completado
+          {% elif estado.estado == 'FAILURE' %}Con error
+          {% elif estado.estado == 'REVOKED' %}Cancelado
+          {% else %}{{ estado.estado }}
+          {% endif %}
+        </div>
+        {% if estado.estado in 'PENDING,STARTED,RETRY,PROGRESS' %}
+          <button type="button"
+                  class="btn btn-outline-secondary btn-sm py-0 px-2"
+                  hx-post="{% url 'pjn:cancelar_tarea' id_fase %}"
+                  hx-target="#estado_{{ id_fase }}"
+                  hx-swap="outerHTML">
+            Cancelar
+          </button>
+        {% endif %}
+      </div>
+      <div class="mt-1">
+        <strong>Resultado:</strong> {{ estado.resultado }}
+      </div>
+
+      {% if estado.estado == 'FAILURE' %}
+        {% if not estado.sesion_expirada %}
+          <div class="small mt-1">Revisá el detalle e intentá ejecutar el paso nuevamente.</div>
+        {% endif %}
+        <div class="mt-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          {% if estado.sesion_expirada %}
+            <a href="{% url 'pjn:login' %}?renovar=1" class="btn btn-sm btn-outline-danger">
+              <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Renovar sesión PJN
+            </a>
+          {% endif %}
+          <button type="button"
+                  class="btn btn-link btn-sm p-0 text-decoration-none ms-auto"
+                  hx-post="{% url 'pjn:resetear_estado' id_fase %}"
+                  hx-target="#estado_{{ id_fase }}"
+                  hx-swap="outerHTML">
+            Ocultar aviso
+          </button>
+        </div>
+      {% elif estado.estado in 'SUCCESS,REVOKED' %}
+        <div class="mt-2 text-end">
+          <button type="button"
+                  class="btn btn-link btn-sm p-0 text-decoration-none"
+                  hx-post="{% url 'pjn:resetear_estado' id_fase %}"
+                  hx-target="#estado_{{ id_fase }}"
+                  hx-swap="outerHTML">
+            Ocultar aviso
+          </button>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>

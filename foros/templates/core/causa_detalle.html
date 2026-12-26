@@ -223,6 +223,14 @@
                      aria-label="Filtrar movimientos" />
             </div>
           {% endif %}
+          {% if detalle_externo and detalle_externo.url_pdf_consolidado and not es_cliente %}
+            <a href="{{ detalle_externo.url_pdf_consolidado }}"
+               class="btn btn-outline-primary btn-sm"
+               target="_blank"
+               rel="noopener">
+              <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Descargar expediente (PDF)
+            </a>
+          {% endif %}
           {% if detalle_externo and detalle_externo.link_detalle and not es_cliente %}
             <a href="{{ detalle_externo.link_detalle }}"
                class="btn btn-outline-secondary btn-sm"

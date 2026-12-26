@@ -1,0 +1,100 @@
+{% extends "pjn/base.html" %}
+
+{% block title %}Novedades PJN — foros{% endblock title %}
+
+{% block pjn_content %}
+  {% include "pjn/components/_tabs.html" %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h4 mb-0">Novedades</h1>
+    <p class="text-muted small mb-0">
+      {% if ultimo_polling %}
+        Último control: {{ ultimo_polling|date:"d/m/Y H:i" }}.
+      {% else %}
+        Todavía no se ejecutó la revisión automática.
+      {% endif %}
+    </p>
+  </div>
+
+  {% if novedades %}
+    <section class="card shadow-sm mb-4" aria-labelledby="titulo-novedades-pjn">
+      <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h2 id="titulo-novedades-pjn" class="h6 mb-0 fw-bold">
+          <i class="bi bi-bell me-1" aria-hidden="true"></i>Novedades del polling automático
+          {% if total_novedades %}
+            <span class="badge badge-nord-aviso ms-2">{{ total_novedades }} sin ver</span>
+          {% endif %}
+        </h2>
+        <div class="d-flex flex-wrap gap-2">
+          {% if total_novedades %}
+            <form method="post" action="{% url 'pjn:marcar_novedades_vistas' %}" class="mb-0">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Marcar como vistas
+              </button>
+            </form>
+          {% endif %}
+          <form method="post"
+                action="{% url 'pjn:limpiar_novedades' %}"
+                class="mb-0"
+                data-confirmar="¿Eliminar todo el historial de novedades de PJN?"
+                data-confirmar-titulo="Limpiar novedades"
+                data-confirmar-cta="Limpiar historial">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-danger">
+              <i class="bi bi-trash me-1" aria-hidden="true"></i>Limpiar novedades
+            </button>
+          </form>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        <ul class="list-group list-group-flush">
+          {% for nov in novedades %}
+            <li class="list-group-item {% if not nov.vista %}novedad-no-vista{% endif %}">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                <div class="flex-grow-1 min-w-0">
+                  <div class="d-flex align-items-center gap-2 flex-wrap">
+                    {% if nov.tipo == 'EXPEDIENTE_NUEVO' %}
+                      <span class="badge badge-nord-exito">{{ nov.get_tipo_display }}</span>
+                    {% else %}
+                      <span class="badge badge-nord-info">{{ nov.get_tipo_display }}</span>
+                    {% endif %}
+                    <span class="font-mono-data fw-semibold">{{ nov.expediente.clave }}</span>
+                  </div>
+                  <div class="small text-muted mt-1">{{ nov.expediente.caratula|default:"Sin carátula" }}</div>
+                  {% if nov.detalle %}
+                    <div class="small text-body-secondary mt-1">{{ nov.detalle }}</div>
+                  {% endif %}
+                </div>
+                <div class="text-end flex-shrink-0">
+                  <div class="small text-muted text-nowrap mb-1">{{ nov.detectada_en|date:"d/m/Y H:i" }}</div>
+                  <a href="{% url 'pjn:expediente_detalle' nov.expediente.pk %}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Ver expediente
+                  </a>
+                </div>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+  {% else %}
+    <section class="card shadow-sm">
+      <div class="card-body text-center py-5">
+        <i class="bi bi-check2-circle fs-1 text-success d-block mb-2" aria-hidden="true"></i>
+        <h2 class="h5 mb-2">Estás al día: no hay novedades nuevas.</h2>
+        <p class="small text-body-secondary mb-3">
+          Cuando se detecten expedientes o actuaciones recientes van a aparecer en esta vista.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+          <a href="{% url 'pjn:indice' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Ver expedientes
+          </a>
+          <a href="{% url 'pjn:sincronizar' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Ir a sincronización
+          </a>
+        </div>
+      </div>
+    </section>
+  {% endif %}
+{% endblock pjn_content %}

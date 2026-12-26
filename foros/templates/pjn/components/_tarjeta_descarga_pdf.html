@@ -1,0 +1,139 @@
+<section class="card mb-4" aria-labelledby="titulo-descarga-pdf-pjn">
+  <div class="card-header">
+    <h2 id="titulo-descarga-pdf-pjn" class="h6 mb-0 fw-bold">3. Descarga de Documentos (PDF)</h2>
+  </div>
+  <div class="card-body">
+    <p class="small text-muted mb-2">
+      Actualiza las actuaciones, descarga los PDFs faltantes y genera el consolidado de cada expediente.
+      Los PDFs ya cacheados se conservan y reutilizan para cuidar la cuota de descargas del PJN.
+    </p>
+
+    {% if not existe_expedientes %}
+      <p class="small text-muted mb-2">
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Disponible después de sincronizar expedientes.
+      </p>
+    {% endif %}
+
+    <div class="mb-3">
+      {% include "pjn/_fragmento_estado.html" with id_fase="fase_documentos" estado=estados_tareas.fase_documentos %}
+    </div>
+
+    <form hx-post="{% url 'pjn:descargar_documentos_todos' %}"
+          hx-target="#flash-messages"
+          hx-swap="beforeend"
+          aria-label="Descargar documentos faltantes y consolidar">
+      {% csrf_token %}
+      <div class="d-grid mb-3">
+        <button type="submit"
+                class="btn btn-outline-primary btn-sm"
+                {% if not existe_expedientes %}disabled{% endif %}>
+          <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Descargar documentos faltantes y consolidar
+        </button>
+      </div>
+    </form>
+
+    <hr />
+    <h3 id="titulo-descarga-individual-pjn" class="small fw-bold mb-2">
+      Descarga y consolidación individual
+    </h3>
+    <form id="form-descarga-individual-pjn"
+          hx-post="{% url 'pjn:iniciar_descarga_individual' %}"
+          hx-target="#flash-messages"
+          hx-swap="beforeend"
+          aria-labelledby="titulo-descarga-individual-pjn">
+      {% csrf_token %}
+      <div class="siped-combobox-wrapper mb-2"
+           data-buscador-expediente="{{ form_individual.expediente_seleccionado.id_for_label }}">
+        <search class="siped-combobox" data-combobox-ui hidden>
+          <label for="buscar-expediente-pjn-pdf" class="form-label small text-body-secondary mb-1">
+            Buscar expediente PJN
+          </label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text" aria-hidden="true">
+              <i class="bi bi-search"></i>
+            </span>
+            <input type="search"
+                   id="buscar-expediente-pjn-pdf"
+                   class="form-control"
+                   role="combobox"
+                   aria-autocomplete="list"
+                   aria-expanded="false"
+                   aria-controls="lista-expedientes-pjn-pdf"
+                   aria-describedby="estado-busqueda-pjn-pdf error-expediente-pjn-pdf"
+                   placeholder="Clave, carátula o dependencia..."
+                   autocomplete="off"
+                   autocorrect="off"
+                   autocapitalize="none"
+                   spellcheck="false"
+                   enterkeyhint="search"
+                   {% if not existe_expedientes %}disabled{% endif %} />
+            <button type="button"
+                    id="limpiar-expediente-pjn-pdf"
+                    data-combobox-limpiar
+                    class="btn btn-outline-secondary"
+                    aria-label="Limpiar búsqueda"
+                    hidden>
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+            <button class="btn btn-outline-secondary"
+                    type="submit"
+                    {% if not existe_expedientes %}disabled{% endif %}>
+              <i class="bi bi-cloud-download me-1" aria-hidden="true"></i>Sincronizar y consolidar
+            </button>
+          </div>
+          <ul id="lista-expedientes-pjn-pdf"
+              class="list-group siped-combobox-lista shadow-sm"
+              role="listbox"
+              aria-label="Expedientes PJN coincidentes"
+              hidden></ul>
+          <p id="estado-busqueda-pjn-pdf"
+             data-combobox-estado
+             class="small text-body-secondary mb-0 mt-1"
+             role="status"
+             aria-live="polite"></p>
+          <p id="error-expediente-pjn-pdf"
+             data-combobox-error
+             class="text-danger small mb-0 mt-1"
+             role="alert"
+             hidden></p>
+        </search>
+
+        <div class="input-group input-group-sm" data-combobox-fallback>
+          <label for="{{ form_individual.expediente_seleccionado.id_for_label }}" class="visually-hidden">
+            Expediente para sincronizar y consolidar PDF
+          </label>
+          {{ form_individual.expediente_seleccionado }}
+          <button class="btn btn-outline-secondary"
+                  type="submit"
+                  data-combobox-fallback-submit
+                  {% if not existe_expedientes %}disabled{% endif %}
+                  aria-label="Sincronizar y consolidar PDF del expediente seleccionado">
+            <i class="bi bi-cloud-download" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <div class="mt-2 mb-3">
+      {% include "pjn/_fragmento_estado.html" with id_fase="fase_individual" estado=estados_tareas.fase_individual %}
+    </div>
+
+    <hr />
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span class="small fw-bold">Documentos locales (consolidados)</span>
+      <button type="button"
+              class="btn btn-sm btn-link p-0"
+              hx-get="{% url 'pjn:fragmento_pdfs' %}"
+              hx-target="#contenedor-lista-pdfs-pjn"
+              hx-swap="innerHTML">Actualizar lista</button>
+    </div>
+
+    <div id="contenedor-lista-pdfs-pjn"
+         tabindex="0"
+         class="border rounded p-2 bg-body-tertiary siped-scroll-md"
+         hx-get="{% url 'pjn:fragmento_pdfs' %}"
+         hx-trigger="actualizar_listas from:body">
+      {% include "pjn/_fragmento_pdfs.html" %}
+    </div>
+  </div>
+</section>

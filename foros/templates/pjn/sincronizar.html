@@ -1,0 +1,105 @@
+{% extends "pjn/base.html" %}
+
+{% block title %}Sincronización PJN — foros{% endblock title %}
+
+{% block pjn_content %}
+  {% include "pjn/components/_tabs.html" %}
+  <h1 class="h4 mb-3">Sincronización y documentos</h1>
+
+  <div class="row g-3">
+    <div class="col-xl-6">
+      <section class="card mb-4" aria-labelledby="titulo-sync-expedientes-pjn">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+          <h2 id="titulo-sync-expedientes-pjn" class="h6 mb-0 fw-bold">1. Sincronización de Expedientes</h2>
+          <span class="badge bg-body-secondary text-body border">Registrados: {{ total_expedientes|default:"0" }}</span>
+        </div>
+        <div class="card-body">
+          <p class="small text-muted mb-3">
+            Importa tus expedientes relacionados (y opcionalmente favoritos o fuera de trámite) desde SCW.
+          </p>
+
+          <div class="mb-3">
+            {% include "pjn/_fragmento_estado.html" with id_fase="fase_expedientes" estado=estados_tareas.fase_expedientes %}
+          </div>
+
+          <form hx-post="{% url 'pjn:sincronizar_expedientes' %}"
+                hx-target="#flash-messages"
+                hx-swap="beforeend"
+                aria-labelledby="titulo-sync-expedientes-pjn">
+            {% csrf_token %}
+            <div class="d-flex flex-wrap gap-3 mb-3">
+              <div class="form-check">
+                <input class="form-check-input"
+                       type="checkbox"
+                       name="incluir_fuera_de_tramite"
+                       value="1"
+                       id="incluirFuera"
+                       {% if sesion and sesion.incluir_fuera_de_tramite %}checked{% endif %} />
+                <label class="form-check-label small" for="incluirFuera">Incluir fuera de trámite</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input"
+                       type="checkbox"
+                       name="incluir_favoritos"
+                       value="1"
+                       id="incluirFavoritos"
+                       checked />
+                <label class="form-check-label small" for="incluirFavoritos">Incluir favoritos</label>
+              </div>
+            </div>
+            <div class="d-grid gap-2">
+              <button type="submit"
+                      class="btn {% if existe_expedientes %}btn-outline-primary{% else %}btn-primary{% endif %} btn-sm">
+                <i class="bi bi-cloud-download me-1" aria-hidden="true"></i>Sincronizar expedientes
+              </button>
+              {% if existe_expedientes %}
+                <a href="{% url 'pjn:exportar_expedientes_csv' %}" class="btn btn-outline-secondary btn-sm">
+                  <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Descargar lista completa (CSV)
+                </a>
+              {% endif %}
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="card mb-4" aria-labelledby="titulo-sync-actuaciones-pjn">
+        <div class="card-header">
+          <h2 id="titulo-sync-actuaciones-pjn" class="h6 mb-0 fw-bold">2. Sincronización de Actuaciones</h2>
+        </div>
+        <div class="card-body">
+          <p class="small text-muted mb-3">
+            Actualiza los movimientos de todos los expedientes registrados sin descargar archivos PDF.
+          </p>
+
+          {% if not existe_expedientes %}
+            <p class="small text-muted mb-2">
+              <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Disponible después de completar el paso 1.
+            </p>
+          {% endif %}
+
+          <div class="mb-3">
+            {% include "pjn/_fragmento_estado.html" with id_fase="fase_actuaciones" estado=estados_tareas.fase_actuaciones %}
+          </div>
+
+          <form hx-post="{% url 'pjn:sincronizar_actuaciones' %}"
+                hx-target="#flash-messages"
+                hx-swap="beforeend"
+                aria-labelledby="titulo-sync-actuaciones-pjn">
+            {% csrf_token %}
+            <div class="d-grid">
+              <button type="submit"
+                      class="btn {% if existe_expedientes %}btn-primary{% else %}btn-outline-secondary{% endif %} btn-sm"
+                      {% if not existe_expedientes %}disabled{% endif %}>
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Actualizar actuaciones de todos los expedientes
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-xl-6">
+      {% include "pjn/components/_tarjeta_descarga_pdf.html" %}
+    </div>
+  </div>
+{% endblock pjn_content %}

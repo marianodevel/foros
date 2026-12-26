@@ -1,137 +1,51 @@
-{% extends "base.html" %}
+{% extends "pjn/base.html" %}
 
-{% block title %}PJN — foros{% endblock title %}
+{% block title %}Expedientes PJN — foros{% endblock title %}
 
-{% block content %}
-  <section class="card mb-4" aria-label="Conexión con PJN">
-    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
-      <div>
-        <h1 class="h4 mb-1">
-          <i class="bi bi-bank me-2" aria-hidden="true"></i>Poder Judicial de la Nación (SCW)
-        </h1>
-        <p class="text-muted small mb-0">
-          CUIT conectado: <span class="font-mono-data">{{ cuit }}</span>
-          {% if sesion and sesion.nombre_usuario %}— {{ sesion.nombre_usuario }}{% endif %}
-          {% if sesion and sesion.ultimo_polling %}
-            · Último control: {{ sesion.ultimo_polling|date:"d/m/Y H:i" }}
-          {% endif %}
-        </p>
-      </div>
-      <div class="d-flex flex-wrap gap-2">
-        <a href="{% url 'pjn:login' %}?renovar=1" class="btn btn-sm btn-outline-secondary">
-          <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Renovar sesión
-        </a>
-        <form method="post" action="{% url 'pjn:logout' %}">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-outline-danger">Desconectar PJN</button>
-        </form>
-      </div>
-    </div>
-    {% if not sesion_activa %}
-      <div class="alert alert-warning rounded-0 rounded-bottom mb-0 d-flex justify-content-between align-items-center flex-wrap gap-2" role="alert">
-        <span>La sesión del PJN expiró. Renovala para retomar la sincronización y el polling automático.</span>
-        <a href="{% url 'pjn:login' %}?renovar=1" class="btn btn-sm btn-warning">Volver a ingresar</a>
-      </div>
-    {% endif %}
-  </section>
+{% block pjn_content %}
+  {% include "pjn/components/_tabs.html" %}
 
-  <div class="row g-3 mb-4">
-    <div class="col-12 col-lg-7">
-      <div class="card h-100">
-        <div class="card-body">
-          <h2 class="h6 mb-3">Sincronizar expedientes</h2>
-          <form method="post" action="{% url 'pjn:sincronizar_expedientes' %}" class="d-flex flex-wrap align-items-center gap-3">
-            {% csrf_token %}
-            <div class="form-check">
-              <input class="form-check-input"
-                     type="checkbox"
-                     name="incluir_fuera_de_tramite"
-                     value="1"
-                     id="incluirFuera"
-                     {% if sesion and sesion.incluir_fuera_de_tramite %}checked{% endif %} />
-              <label class="form-check-label" for="incluirFuera">Incluir fuera de trámite</label>
-            </div>
-            <div class="form-check">
-              <input class="form-check-input"
-                     type="checkbox"
-                     name="incluir_favoritos"
-                     value="1"
-                     id="incluirFavoritos"
-                     checked />
-              <label class="form-check-label" for="incluirFavoritos">Incluir favoritos</label>
-            </div>
-            <button type="submit" class="btn btn-sm btn-primary ms-auto">
-              <i class="bi bi-cloud-download me-1" aria-hidden="true"></i>Sincronizar expedientes
-            </button>
-          </form>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-12 col-lg-5">
-      <div class="card h-100">
-        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
-          <div>
-            <h2 class="h6 mb-1">Actuaciones</h2>
-            <p class="text-muted small mb-0">Actualiza movimientos de todos los expedientes sincronizados.</p>
-          </div>
-          <form method="post" action="{% url 'pjn:sincronizar_actuaciones' %}">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-sm btn-outline-primary">
-              <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Sincronizar actuaciones
-            </button>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  {% if novedades %}
-    <section class="card mb-4" aria-label="Novedades de PJN">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <h2 class="h6 mb-0">Novedades sin ver ({{ novedades|length }})</h2>
-        <form method="post" action="{% url 'pjn:marcar_novedades_vistas' %}">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-outline-secondary">Marcar como vistas</button>
-        </form>
-      </div>
-      <div class="list-group list-group-flush">
-        {% for nov in novedades %}
-          <a href="{% url 'pjn:expediente_detalle' nov.expediente.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2">
-            <div>
-              <span class="badge bg-primary me-2">{{ nov.get_tipo_display }}</span>
-              <span class="fw-semibold font-mono-data">{{ nov.expediente.clave }}</span>
-              <span class="text-muted small ms-2">{{ nov.detalle }}</span>
-            </div>
-            <small class="text-muted">{{ nov.detectada_en|date:"d/m/Y H:i" }}</small>
-          </a>
-        {% endfor %}
-      </div>
-    </section>
-  {% endif %}
-
-  <section class="card" aria-label="Expedientes de PJN">
+  <section class="card shadow-sm" aria-label="Expedientes de PJN">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <h2 class="h6 mb-0">Expedientes ({{ expedientes|length }})</h2>
-      <form method="get" class="d-flex flex-wrap align-items-center gap-2">
-        <input type="search"
-               name="q"
-               value="{{ busqueda }}"
-               class="form-control form-control-sm"
-               style="width: 240px;"
-               placeholder="Buscar clave o carátula..."
-               aria-label="Buscar expedientes" />
-        <div class="form-check form-check-inline mb-0">
-          <input class="form-check-input"
-                 type="checkbox"
-                 name="favoritos"
-                 value="1"
-                 id="soloFavoritos"
-                 {% if solo_favoritos %}checked{% endif %} />
-          <label class="form-check-label small" for="soloFavoritos">Solo favoritos</label>
-        </div>
-        <button type="submit" class="btn btn-sm btn-outline-secondary">Filtrar</button>
-      </form>
+      <div class="d-flex align-items-center gap-2">
+        <h1 class="h5 mb-0 fw-bold">
+          <i class="bi bi-folder2-open me-2" aria-hidden="true"></i>Mis Expedientes PJN
+        </h1>
+        <span class="badge bg-body-secondary text-body border tabular-nums">{{ expedientes|length }}</span>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        {% if existe_expedientes %}
+          <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text" aria-hidden="true">
+                <i class="bi bi-search"></i>
+              </span>
+              <input type="search"
+                     name="q"
+                     value="{{ busqueda }}"
+                     class="form-control"
+                     placeholder="Clave o carátula..."
+                     aria-label="Buscar expedientes" />
+            </div>
+            <div class="form-check form-check-inline mb-0">
+              <input class="form-check-input"
+                     type="checkbox"
+                     name="favoritos"
+                     value="1"
+                     id="soloFavoritos"
+                     {% if solo_favoritos %}checked{% endif %} />
+              <label class="form-check-label small text-nowrap" for="soloFavoritos">Solo favoritos</label>
+            </div>
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Filtrar</button>
+            {% if filtro_activo %}
+              <a href="{% url 'pjn:indice' %}" class="btn btn-sm btn-link text-decoration-none px-1">Limpiar</a>
+            {% endif %}
+          </form>
+          <a href="{% url 'pjn:exportar_expedientes_csv' %}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Exportar CSV
+          </a>
+        {% endif %}
+      </div>
     </div>
 
     {% if expedientes %}
@@ -139,29 +53,47 @@
         <table class="table table-hover align-middle mb-0">
           <thead>
             <tr>
-              <th>Expediente</th>
-              <th>Carátula</th>
-              <th>Dependencia</th>
-              <th>Situación</th>
-              <th>Últ. actuación</th>
-              <th class="text-end">Acciones</th>
+              <th scope="col">Expediente</th>
+              <th scope="col">Carátula</th>
+              <th scope="col">Dependencia</th>
+              <th scope="col">Situación</th>
+              <th scope="col">Últ. actuación</th>
+              <th scope="col" class="text-end">Acciones</th>
             </tr>
           </thead>
           <tbody>
             {% for exp in expedientes %}
               <tr>
                 <td class="text-nowrap">
-                  <span class="font-mono-data fw-semibold">{{ exp.clave }}</span>
-                  {% if exp.es_favorito %}<i class="bi bi-star-fill text-warning ms-1" title="Favorito" aria-label="Favorito"></i>{% endif %}
-                  {% if exp.fuera_de_tramite %}<span class="badge bg-body-secondary text-body border ms-1">Fuera de trámite</span>{% endif %}
+                  <a href="{% url 'pjn:expediente_detalle' exp.pk %}"
+                     class="font-mono-data fw-semibold text-decoration-none">
+                    {{ exp.clave }}
+                  </a>
+                  {% if exp.es_favorito %}
+                    <i class="bi bi-star-fill text-warning ms-1" title="Favorito" aria-label="Favorito"></i>
+                  {% endif %}
+                  {% if exp.fuera_de_tramite %}
+                    <span class="badge bg-body-secondary text-body border ms-1">Fuera de trámite</span>
+                  {% endif %}
                 </td>
                 <td>{{ exp.caratula }}</td>
                 <td class="small text-muted">{{ exp.oficina_descripcion|default:"—" }}</td>
-                <td class="text-nowrap"><span class="badge bg-body-secondary text-body border">{{ exp.situacion|default:"—" }}</span></td>
-                <td class="text-nowrap small text-muted">
+                <td class="text-nowrap">
+                  <span class="badge bg-body-secondary text-body border">{{ exp.situacion|default:"—" }}</span>
+                </td>
+                <td class="text-nowrap small font-mono-data text-muted">
                   {% if exp.fecha_ult_actuacion %}{{ exp.fecha_ult_actuacion|date:"d/m/Y" }}{% else %}—{% endif %}
                 </td>
                 <td class="text-end text-nowrap">
+                  {% if exp.documento_consolidado and exp.documento_consolidado.archivo_disponible %}
+                    <a href="{% url 'pjn:descargar_consolidado' exp.documento_consolidado.pk %}"
+                       class="btn btn-sm {% if exp.documento_consolidado.es_parcial %}btn-outline-warning{% else %}btn-outline-secondary{% endif %} me-1"
+                       target="_blank"
+                       rel="noopener"
+                       title="Descargar expediente consolidado ({{ exp.documento_consolidado.cantidad_documentos }}/{{ exp.documento_consolidado.total_documentos_expediente }} PDFs)">
+                      <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF{% if exp.documento_consolidado.es_parcial %} (parcial){% endif %}
+                    </a>
+                  {% endif %}
                   <a href="{% url 'pjn:expediente_detalle' exp.pk %}" class="btn btn-sm btn-outline-primary">Ver actuaciones</a>
                 </td>
               </tr>
@@ -169,10 +101,22 @@
           </tbody>
         </table>
       </div>
+    {% elif filtro_activo %}
+      <div class="card-body text-center py-5">
+        <i class="bi bi-search fs-1 text-muted d-block mb-2" aria-hidden="true"></i>
+        <p class="text-muted mb-3">Ningún expediente coincide con el filtro aplicado.</p>
+        <a href="{% url 'pjn:indice' %}" class="btn btn-sm btn-outline-secondary">Limpiar filtros</a>
+      </div>
     {% else %}
-      <div class="card-body text-center text-muted py-4">
-        Todavía no hay expedientes sincronizados desde PJN. Usá el botón "Sincronizar expedientes" para importar tus relacionados y favoritos.
+      <div class="card-body text-center py-5">
+        <i class="bi bi-folder2-open fs-1 text-muted d-block mb-2" aria-hidden="true"></i>
+        <p class="text-muted mb-3">
+          Todavía no hay expedientes sincronizados desde PJN.
+        </p>
+        <a href="{% url 'pjn:sincronizar' %}" class="btn btn-sm btn-primary">
+          <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Ir a sincronización
+        </a>
       </div>
     {% endif %}
   </section>
-{% endblock content %}
+{% endblock pjn_content %}

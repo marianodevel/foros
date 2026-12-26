@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% load static %}
+
+{% block title %}PJN — foros{% endblock title %}
+
+{% block main_class %}container-fluid px-3 px-lg-4{% endblock main_class %}
+
+{% block htmx %}
+  <script defer
+          src="https://unpkg.com/htmx.org@1.9.10"
+          integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC"
+          crossorigin="anonymous"
+          referrerpolicy="no-referrer"></script>
+{% endblock htmx %}
+
+{% block messages %}{% endblock messages %}
+
+{% block content %}
+  <div class="pt-2">
+    {% block header %}
+      {% include "pjn/components/_navbar.html" %}
+    {% endblock header %}
+
+    <div id="flash-messages"
+         class="toast-container position-fixed end-0 p-3 siped-toast-container"
+         role="region"
+         aria-label="Notificaciones">
+      {% include "pjn/_fragmento_mensajes.html" %}
+    </div>
+
+    {% block pjn_content %}{% endblock pjn_content %}
+  </div>
+{% endblock content %}
+
+{% block inline_javascript %}
+  <script defer src="{% static 'pjn/js/pjn.js' %}"></script>
+{% endblock inline_javascript %}
