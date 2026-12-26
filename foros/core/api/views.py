@@ -19,7 +19,6 @@ from rest_framework.viewsets import ModelViewSet
 
 from foros.contactos.constants import TipoContacto
 from foros.core.constants import ColorTablero
-from foros.core.espejo import CODIGO_SIPED
 from foros.core.models import Causa
 from foros.core.models import CausaContacto
 from foros.core.models import CeldaTablero
@@ -34,8 +33,7 @@ from foros.core.permisos import puede_autorizar_clientes
 from foros.core.services_tablero import crear_evento_para_celda
 from foros.core.services_tablero import eliminar_celda_y_evento
 from foros.core.services_tablero import sincronizar_evento_desde_celda
-from foros.siped.models import Expediente
-from foros.siped.models import Movimiento
+from foros.core.sistemas import obtener_detalle_y_movimientos
 from foros.users.permisos_catalogo import PermisoEstudio
 
 from .serializers import CausaClienteSerializer
@@ -43,7 +41,7 @@ from .serializers import CausaContactoSerializer
 from .serializers import CausaSerializer
 from .serializers import CeldaTableroSerializer
 from .serializers import CuentaExternaSerializer
-from .serializers import MovimientoSIPEDSerializer
+from .serializers import MovimientoExternoSerializer
 from .serializers import RolContactoSerializer
 from .serializers import SistemaExternoSerializer
 
@@ -113,29 +111,18 @@ class CausaViewSet(ModelViewSet):
         self._validar_contactos_del_estudio(serializer.validated_data)
         serializer.save(actualizado_por=self.request.user)
 
-    @extend_schema(responses=MovimientoSIPEDSerializer(many=True))
+    @extend_schema(responses=MovimientoExternoSerializer(many=True))
     @action(detail=True, methods=["get"])
     def movimientos(self, request, pk=None):
-        """Lista los movimientos de SIPED asociados a la causa."""
+        """Lista los movimientos del sistema externo asociados a la causa."""
         causa = self.get_object()
-        if (
-            not causa.sistema
-            or causa.sistema.codigo != CODIGO_SIPED
-            or not causa.referencia_externa.isdigit()
-        ):
-            return Response([])
-        expediente = Expediente.objects.filter(
-            pk=int(causa.referencia_externa),
-        ).first()
-        if expediente is None:
-            return Response([])
-        qs = Movimiento.objects.filter(expediente=expediente).ordenados_por_evento()
-        pagina = self.paginate_queryset(qs)
+        _detalle, movimientos = obtener_detalle_y_movimientos(causa)
+        pagina = self.paginate_queryset(movimientos)
         if pagina is not None:
             return self.get_paginated_response(
-                MovimientoSIPEDSerializer(pagina, many=True).data,
+                MovimientoExternoSerializer(pagina, many=True).data,
             )
-        return Response(MovimientoSIPEDSerializer(qs, many=True).data)
+        return Response(MovimientoExternoSerializer(movimientos, many=True).data)
 
 
 @extend_schema_view(

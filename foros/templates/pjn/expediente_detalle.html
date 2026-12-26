@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}{{ expediente.clave }} — PJN{% endblock title %}
+
+{% block content %}
+  <div class="mb-3">
+    <a href="{% url 'pjn:indice' %}" class="btn btn-sm btn-link px-0 text-decoration-none">
+      <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Volver a PJN
+    </a>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+          <h1 class="h4 mb-0 font-mono-data">{{ expediente.clave }}</h1>
+          {% if expediente.situacion %}<span class="badge bg-body-secondary text-body border">{{ expediente.situacion }}</span>{% endif %}
+          {% if expediente.es_favorito %}<span class="badge bg-warning-subtle text-warning-emphasis border">Favorito</span>{% endif %}
+        </div>
+        <p class="mb-1">{{ expediente.caratula }}</p>
+        <p class="text-muted small mb-0">{{ expediente.oficina_descripcion|default:"Sin dependencia informada" }}</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <form method="post" action="{% url 'pjn:sincronizar_expediente' expediente.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-primary">
+            <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Actualizar actuaciones
+          </button>
+        </form>
+        <form method="post" action="{% url 'pjn:descargar_pdfs_expediente' expediente.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Descargar PDFs pendientes
+          </button>
+        </form>
+        <a href="{{ expediente.link_detalle }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+          <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Abrir en SCW
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="h6 mb-0">Actuaciones ({{ actuaciones|length }})</h2>
+    </div>
+    <div class="card-body">
+      {% if actuaciones %}
+        {% for act in actuaciones %}
+          <div class="border-start border-3 border-primary ps-3 py-2 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              {% if act.tipo %}<span class="badge bg-secondary">{{ act.tipo }}</span>{% endif %}
+              <small class="text-muted">
+                {% if act.fecha_actuacion %}{{ act.fecha_actuacion|date:"d/m/Y H:i" }}{% else %}Sin fecha{% endif %}
+              </small>
+              {% if act.fojas_texto %}<span class="badge bg-body-secondary text-body border">Fs. {{ act.fojas_texto }}</span>{% endif %}
+            </div>
+            <p class="mb-2">{{ act.detalle|default:"Sin detalle" }}</p>
+            <div class="d-flex flex-wrap align-items-center gap-3 small text-muted">
+              <span>{{ act.oficina|default:"—" }}</span>
+              {% if act.tiene_documento %}
+                <a href="{% url 'pjn:descargar_pdf_actuacion' act.pk %}"
+                   class="btn btn-sm btn-outline-primary"
+                   target="_blank"
+                   rel="noopener">
+                  <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>{% if act.pdf_cacheado %}Abrir PDF (cacheado){% else %}Descargar PDF{% endif %}
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="text-muted text-center py-4">
+          Todavía no hay actuaciones sincronizadas para este expediente.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock content %}

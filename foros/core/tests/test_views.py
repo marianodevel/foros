@@ -329,7 +329,10 @@ def test_detalle_causa_sin_siped_abre_en_eventos(client, user, causa) -> None:
     assert respuesta.status_code == HTTPStatus.OK
     assert respuesta.context["tab_inicial"] == "eventos"
     contenido = respuesta.content.decode()
-    assert "no está vinculada a un expediente sincronizado de SIPED" in contenido
+    assert (
+        "no está vinculada a un expediente sincronizado de un sistema externo"
+        in contenido
+    )
 
 
 def test_eliminar_causa_informa_registros_asociados(client, user, causa) -> None:

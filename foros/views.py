@@ -14,8 +14,7 @@ from foros.core.constants import ColorTablero
 from foros.core.models import CeldaTablero
 from foros.core.permisos import causas_visibles
 from foros.core.permisos import tiene_permiso
-from foros.siped.models import NovedadSIPED
-from foros.siped.models import SesionSIPED
+from foros.core.sistemas import estados_dashboard
 from foros.users.permisos_catalogo import PermisoEstudio
 
 
@@ -36,7 +35,6 @@ def dashboard_view(request):
     """
     if request.user.es_cliente:
         return redirect("core:causa_lista")
-    usuario_siped = request.session.get("siped_username")
     causas = causas_visibles(request.user)
     total_causas = causas.count()
     causas_recientes = list(
@@ -62,25 +60,6 @@ def dashboard_view(request):
     total_pendientes_tablero = pendientes_qs.count()
     pendientes_tablero = list(pendientes_qs[:6])
 
-    siped_sesion_activa = False
-    siped_novedades_sin_ver = 0
-    if usuario_siped:
-        sesion = SesionSIPED.objects.filter(username_intranet=usuario_siped).first()
-        siped_sesion_activa = (
-            True if sesion is None else sesion.estado == SesionSIPED.Estado.ACTIVA
-        )
-        siped_novedades_sin_ver = (
-            NovedadSIPED.objects.filter(
-                usuario_asignado=usuario_siped,
-                procesada=True,
-                vista=False,
-            )
-            .exclude(cantidad_movimientos=0)
-            .values("expediente_id")
-            .distinct()
-            .count()
-        )
-
     fecha = parsear_fecha(request.GET.get("fecha")) or timezone.localdate()
     mes = request.GET.get("mes")
     if not mes and request.GET.get("fecha"):
@@ -97,8 +76,6 @@ def dashboard_view(request):
         "total_causas": total_causas,
         "pendientes_tablero": pendientes_tablero,
         "total_pendientes_tablero": total_pendientes_tablero,
-        "siped_conectado": bool(usuario_siped),
-        "siped_sesion_activa": siped_sesion_activa,
-        "siped_novedades_sin_ver": siped_novedades_sin_ver,
+        "sistemas_dashboard": estados_dashboard(request),
     }
     return render(request, "pages/dashboard.html", context)
