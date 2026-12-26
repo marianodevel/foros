@@ -91,6 +91,7 @@ LOCAL_APPS = [
     "foros.core.apps.CoreConfig",
     "foros.agenda.apps.AgendaConfig",
     "foros.siped.apps.SipedConfig",
+    "foros.pjn.apps.PjnConfig",
     # Your stuff: custom apps go here
 ]
 # https://docs.djangoproject.com/en/dev/ref/settings/#installed-apps
@@ -319,6 +320,11 @@ CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_BEAT_SCHEDULE = {
     "siped-polling-cambios": {
         "task": "siped.encolar_polling_cambios",
+        "schedule": crontab(minute="*/30"),
+        "options": {"expires": 25 * 60},
+    },
+    "pjn-polling-cambios": {
+        "task": "pjn.encolar_polling_cambios",
         "schedule": crontab(minute="*/30"),
         "options": {"expires": 25 * 60},
     },
