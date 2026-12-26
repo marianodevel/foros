@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.db import models
 from django.db.models import F
+from django.utils import timezone
 
 from .constants import PERFIL_DEFECTO
 from .constants import scw_base_url
@@ -141,6 +142,12 @@ class ActuacionPJNQuerySet(models.QuerySet):
             "-pjn_id",
         )
 
+    def ordenadas_cronologicamente(self):
+        return self.order_by(
+            F("fecha_actuacion").asc(nulls_last=True),
+            "pjn_id",
+        )
+
 
 class ActuacionPJN(models.Model):
     """Actuación o movimiento dentro de un expediente del PJN."""
@@ -170,6 +177,7 @@ class ActuacionPJN(models.Model):
     usuario_pjn = models.CharField(max_length=50, blank=True, default="")
     archivo_pdf = models.FileField(upload_to="pjn/documentos/", blank=True)
     nombre_pdf = models.CharField(max_length=255, blank=True, default="")
+    pdf_descargado_en = models.DateTimeField(null=True, blank=True)
 
     objects = ActuacionPJNQuerySet.as_manager()
 
@@ -201,4 +209,37 @@ class ActuacionPJN(models.Model):
             self.archivo_pdf
             and self.archivo_pdf.name
             and self.archivo_pdf.storage.exists(self.archivo_pdf.name),
+        )
+
+
+class DocumentoConsolidadoPJN(models.Model):
+    """PDF consolidado generado a partir de las actuaciones cacheadas del PJN."""
+
+    expediente = models.OneToOneField(
+        ExpedientePJN,
+        on_delete=models.CASCADE,
+        related_name="documento_consolidado",
+    )
+    archivo = models.FileField(upload_to="pjn/consolidados/")
+    nombre_original = models.CharField(max_length=255)
+    cantidad_documentos = models.PositiveIntegerField(default=0)
+    total_documentos_expediente = models.PositiveIntegerField(default=0)
+    es_parcial = models.BooleanField(default=False)
+    fecha_creacion = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        db_table = "pjn_documentos_consolidados"
+        ordering = ["-fecha_creacion"]
+        verbose_name = "documento consolidado de PJN"
+        verbose_name_plural = "documentos consolidados de PJN"
+
+    def __str__(self) -> str:
+        return f"{self.nombre_original} ({self.expediente.clave})"
+
+    @property
+    def archivo_disponible(self) -> bool:
+        return bool(
+            self.archivo
+            and self.archivo.name
+            and self.archivo.storage.exists(self.archivo.name),
         )

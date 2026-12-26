@@ -11,15 +11,15 @@ SSO_BASE_URL = "https://sso.pjn.gov.ar/auth/realms/pjn"
 SSO_AUTH_URL = f"{SSO_BASE_URL}/protocol/openid-connect/auth"
 SSO_TOKEN_URL = f"{SSO_BASE_URL}/protocol/openid-connect/token"
 
-SSO_CLIENT_ID_DEFECTO = "pjn-portal"
-SSO_REDIRECT_URI_DEFECTO = "https://portalpjn.pjn.gov.ar/auth/callback"
+SSO_CLIENT_ID_DEFECTO = "pjn-scw"
+SSO_REDIRECT_URI_DEFECTO = "https://scw-beta.pjn.gov.ar/"
 SCW_BASE_URL_DEFECTO = "https://scw-beta.pjn.gov.ar"
 
 PERFIL_DEFECTO = "LETRADO_CAPITAL"
 
 HTTP_TIMEOUT = 30
 MARGEN_RENOVACION_SEGUNDOS = 45
-PAGE_SIZE_DEFECTO = 50
+PAGE_SIZE_DEFECTO = 30
 MAX_PAGINAS_SEGURIDAD = 200
 
 POLLING_INTERVALO_MINUTOS = 30

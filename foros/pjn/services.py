@@ -4,10 +4,16 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import TYPE_CHECKING
 from typing import Any
 
 from django.core.files.base import ContentFile
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+
+from foros.core.pdf import comprimir_pdf
+from foros.core.pdf import consolidar_pdfs
+from foros.core.pdf import nombre_pdf_consolidado
 
 from .auth import normalizar_cuit
 from .client import ClientePJN
@@ -20,9 +26,13 @@ from .exceptions import ErrorPJN
 from .exceptions import RateLimitPJN
 from .exceptions import SesionPJNExpirada
 from .models import ActuacionPJN
+from .models import DocumentoConsolidadoPJN
 from .models import ExpedientePJN
 from .models import NovedadPJN
 from .models import SesionPJN
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
 
@@ -292,11 +302,13 @@ def sincronizar_actuaciones_expediente(
     expediente: ExpedientePJN,
     *,
     novedad: NovedadPJN | None = None,
+    cliente: ClientePJN | None = None,
 ) -> tuple[int, int]:
     """Sincroniza todas las actuaciones de un expediente puntual."""
     cuit_norm = normalizar_cuit(cuit)
-    sesion = obtener_sesion_activa(cuit_norm)
-    cliente = crear_cliente_desde_sesion(sesion)
+    if cliente is None:
+        sesion = obtener_sesion_activa(cuit_norm)
+        cliente = crear_cliente_desde_sesion(sesion)
     try:
         items = cliente.listar_actuaciones(expediente.pjn_id)
     except SesionPJNExpirada as exc:
@@ -308,15 +320,47 @@ def sincronizar_actuaciones_expediente(
 def sincronizar_todas_las_actuaciones(cuit: str) -> dict[str, int]:
     """Sincroniza las actuaciones de todos los expedientes guardados del CUIT."""
     cuit_norm = normalizar_cuit(cuit)
-    expedientes = ExpedientePJN.objects.filter(cuit_usuario=cuit_norm).order_by("pk")
+    expedientes = list(
+        ExpedientePJN.objects.filter(cuit_usuario=cuit_norm).order_by("pk"),
+    )
     total_exp = 0
     total_creadas = 0
     total_actualizadas = 0
-    for expediente in expedientes.iterator():
-        creadas, actualizadas = sincronizar_actuaciones_expediente(
-            cuit_norm,
-            expediente,
-        )
+    total_errores = 0
+    if not expedientes:
+        return {
+            "expedientes": 0,
+            "actuaciones_creadas": 0,
+            "actuaciones_actualizadas": 0,
+            "errores": 0,
+        }
+
+    sesion = obtener_sesion_activa(cuit_norm)
+    cliente = crear_cliente_desde_sesion(sesion)
+    for expediente in expedientes:
+        try:
+            creadas, actualizadas = sincronizar_actuaciones_expediente(
+                cuit_norm,
+                expediente,
+                cliente=cliente,
+            )
+        except SesionPJNExpirada:
+            raise
+        except RateLimitPJN:
+            logger.warning(
+                "Rate limit alcanzado al sincronizar actuaciones (%s).",
+                expediente.clave,
+            )
+            break
+        except ErrorPJN:
+            total_errores += 1
+            logger.warning(
+                "Error sincronizando actuaciones de %s (pjn_id=%s).",
+                expediente.clave,
+                expediente.pjn_id,
+                exc_info=True,
+            )
+            continue
         total_exp += 1
         total_creadas += creadas
         total_actualizadas += actualizadas
@@ -324,6 +368,7 @@ def sincronizar_todas_las_actuaciones(cuit: str) -> dict[str, int]:
         "expedientes": total_exp,
         "actuaciones_creadas": total_creadas,
         "actuaciones_actualizadas": total_actualizadas,
+        "errores": total_errores,
     }
 
 
@@ -331,14 +376,16 @@ def obtener_o_descargar_pdf_actuacion(
     actuacion: ActuacionPJN,
     *,
     cuit: str | None = None,
+    cliente: ClientePJN | None = None,
 ) -> tuple[ActuacionPJN, int | None]:
     """Devuelve la actuación con su PDF cacheado en disco, descargándolo si falta."""
     if actuacion.pdf_cacheado:
         return actuacion, None
 
     cuit_norm = normalizar_cuit(cuit or actuacion.expediente.cuit_usuario)
-    sesion = obtener_sesion_activa(cuit_norm)
-    cliente = crear_cliente_desde_sesion(sesion)
+    if cliente is None:
+        sesion = obtener_sesion_activa(cuit_norm)
+        cliente = crear_cliente_desde_sesion(sesion)
     try:
         contenido, nombre, remaining = cliente.descargar_pdf_actuacion(
             actuacion.expediente.pjn_id,
@@ -349,48 +396,386 @@ def obtener_o_descargar_pdf_actuacion(
         marcar_sesion_expirada(cuit_norm, SesionPJNExpirada.limpiar_mensaje(exc))
         raise
 
+    contenido_final = comprimir_pdf(contenido)
     actuacion.nombre_pdf = nombre[:255]
+    actuacion.pdf_descargado_en = timezone.now()
     actuacion.archivo_pdf.save(
         nombre[:255],
-        ContentFile(contenido),
+        ContentFile(contenido_final),
         save=False,
     )
-    actuacion.save(update_fields=["archivo_pdf", "nombre_pdf"])
+    actuacion.save(update_fields=["archivo_pdf", "nombre_pdf", "pdf_descargado_en"])
     return actuacion, remaining
 
 
-def descargar_pdfs_de_expediente(
+def _necesita_regenerar_consolidado(
+    doc: DocumentoConsolidadoPJN | None,
+    cacheadas: list[ActuacionPJN],
+    total_actuaciones: int,
+) -> bool:
+    if not cacheadas:
+        return False
+    if doc is None or not doc.archivo_disponible:
+        return True
+    if len(cacheadas) != doc.cantidad_documentos:
+        return True
+    if total_actuaciones != doc.total_documentos_expediente:
+        return True
+    return any(
+        act.pdf_descargado_en is None or act.pdf_descargado_en > doc.fecha_creacion
+        for act in cacheadas
+    )
+
+
+def consolidacion_necesaria(expediente: ExpedientePJN) -> bool:
+    """Indica si el expediente tiene PDFs cacheados más nuevos que su consolidado."""
+    actuaciones = list(
+        expediente.actuaciones.filter(tiene_documento=True).ordenadas_cronologicamente(),
+    )
+    cacheadas = [act for act in actuaciones if act.pdf_cacheado]
+    if not cacheadas:
+        return False
+    doc = DocumentoConsolidadoPJN.objects.filter(expediente=expediente).first()
+    return _necesita_regenerar_consolidado(doc, cacheadas, len(actuaciones))
+
+
+def consolidar_expediente_pjn(
+    expediente: ExpedientePJN,
+    *,
+    forzar: bool = False,
+) -> DocumentoConsolidadoPJN | None:
+    """Genera o actualiza el PDF consolidado a partir de los PDFs cacheados."""
+    actuaciones = list(
+        expediente.actuaciones.filter(tiene_documento=True).ordenadas_cronologicamente(),
+    )
+    cacheadas = [act for act in actuaciones if act.pdf_cacheado]
+    if not cacheadas:
+        return None
+
+    doc = DocumentoConsolidadoPJN.objects.filter(expediente=expediente).first()
+    if not forzar and not _necesita_regenerar_consolidado(
+        doc,
+        cacheadas,
+        len(actuaciones),
+    ):
+        return doc
+
+    bloques: list[bytes] = []
+    for act in cacheadas:
+        try:
+            with act.archivo_pdf.open("rb") as fh:
+                bloques.append(fh.read())
+        except OSError:
+            logger.warning(
+                "No se pudo leer el PDF cacheado de la actuación %s (%s).",
+                act.pjn_id,
+                expediente.clave,
+                exc_info=True,
+            )
+
+    contenido_consolidado = consolidar_pdfs(bloques, comprimir=True)
+    if contenido_consolidado is None:
+        return None
+
+    nombre = nombre_pdf_consolidado(expediente.clave, expediente.caratula)
+    archivo_anterior = doc.archivo.name if doc and doc.archivo else ""
+    if doc is None:
+        doc = DocumentoConsolidadoPJN(expediente=expediente)
+
+    doc.nombre_original = nombre
+    doc.cantidad_documentos = len(cacheadas)
+    doc.total_documentos_expediente = len(actuaciones)
+    doc.es_parcial = len(cacheadas) < len(actuaciones)
+    doc.fecha_creacion = timezone.now()
+    doc.archivo.save(nombre, ContentFile(contenido_consolidado), save=False)
+    doc.save()
+
+    if (
+        archivo_anterior
+        and archivo_anterior != doc.archivo.name
+        and doc.archivo.storage.exists(archivo_anterior)
+    ):
+        doc.archivo.storage.delete(archivo_anterior)
+
+    return doc
+
+
+def _emitir_progreso(
+    al_progresar: Callable[[str], None] | None,
+    mensaje: str,
+) -> None:
+    if al_progresar is not None:
+        al_progresar(mensaje)
+
+
+def _consolidar_con_progreso(
+    expediente: ExpedientePJN,
+    al_progresar: Callable[[str], None] | None,
+) -> DocumentoConsolidadoPJN | None:
+    if consolidacion_necesaria(expediente):
+        _emitir_progreso(
+            al_progresar,
+            f"{expediente.clave}: consolidando y comprimiendo PDF...",
+        )
+    return consolidar_expediente_pjn(expediente)
+
+
+def descargar_pdfs_de_expediente(  # noqa: PLR0913
     cuit: str,
     expediente: ExpedientePJN,
     *,
     pausa_segundos: float = PAUSA_DESCARGA_PDF_SEGUNDOS,
+    consolidar: bool = True,
+    cliente: ClientePJN | None = None,
+    al_progresar: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Descarga los PDFs pendientes de un expediente respetando el rate-limit."""
+    cuit_norm = normalizar_cuit(cuit)
     pendientes = list(
         expediente.actuaciones.filter(tiene_documento=True).ordenadas_por_fecha(),
     )
+    por_descargar = [act for act in pendientes if not act.pdf_cacheado]
+    total_por_descargar = len(por_descargar)
     descargados = 0
-    omitidos = 0
+    omitidos = len(pendientes) - total_por_descargar
+    errores = 0
     limitado = False
 
-    for actuacion in pendientes:
-        if actuacion.pdf_cacheado:
-            omitidos += 1
-            continue
+    for indice, actuacion in enumerate(por_descargar, start=1):
+        if cliente is None:
+            cliente = crear_cliente_desde_sesion(obtener_sesion_activa(cuit_norm))
+        _emitir_progreso(
+            al_progresar,
+            f"{expediente.clave}: descargando PDF "
+            f"{indice}/{total_por_descargar}...",
+        )
         if descargados > 0 and pausa_segundos > 0:
             time.sleep(pausa_segundos)
         try:
-            _, remaining = obtener_o_descargar_pdf_actuacion(actuacion, cuit=cuit)
+            _, remaining = obtener_o_descargar_pdf_actuacion(
+                actuacion,
+                cuit=cuit_norm,
+                cliente=cliente,
+            )
+        except SesionPJNExpirada:
+            raise
         except RateLimitPJN:
             limitado = True
             break
+        except ErrorPJN:
+            errores += 1
+            logger.warning(
+                "Error descargando PDF de actuación %s (%s).",
+                actuacion.pjn_id,
+                expediente.clave,
+                exc_info=True,
+            )
+            continue
         descargados += 1
         if remaining is not None and remaining <= 0:
             limitado = True
             break
 
+    doc_consolidado = (
+        _consolidar_con_progreso(expediente, al_progresar) if consolidar else None
+    )
     return {
         "descargados": descargados,
         "omitidos": omitidos,
+        "errores": errores,
         "limitado": limitado,
+        "consolidado": doc_consolidado is not None,
+        "es_parcial": bool(doc_consolidado and doc_consolidado.es_parcial),
+        "consolidado_pk": doc_consolidado.pk if doc_consolidado else None,
     }
+
+
+def ejecutar_sincronizacion_individual_pjn(
+    cuit: str,
+    expediente_pk: int,
+    *,
+    pausa_segundos: float = PAUSA_DESCARGA_PDF_SEGUNDOS,
+    al_progresar: Callable[[str], None] | None = None,
+) -> str:
+    """Actualiza actuaciones, descarga PDFs faltantes y consolida un expediente."""
+    cuit_norm = normalizar_cuit(cuit)
+    expediente = ExpedientePJN.objects.filter(
+        pk=expediente_pk,
+        cuit_usuario=cuit_norm,
+    ).first()
+    if expediente is None:
+        return "Error: el expediente seleccionado no se encontró en la base de datos."
+
+    sesion = obtener_sesion_activa(cuit_norm)
+    cliente = crear_cliente_desde_sesion(sesion)
+    if al_progresar is not None:
+        al_progresar(f"{expediente.clave}: actualizando actuaciones...")
+    creadas, _ = sincronizar_actuaciones_expediente(
+        cuit_norm,
+        expediente,
+        cliente=cliente,
+    )
+    resultado = descargar_pdfs_de_expediente(
+        cuit_norm,
+        expediente,
+        pausa_segundos=pausa_segundos,
+        consolidar=True,
+        cliente=cliente,
+        al_progresar=al_progresar,
+    )
+
+    partes = [
+        f"Proceso completado para {expediente.clave}.",
+        f"Actuaciones nuevas: {creadas}.",
+        f"PDFs descargados: {resultado['descargados']}.",
+    ]
+    if resultado["errores"]:
+        partes.append(f"Errores: {resultado['errores']}.")
+    if resultado["consolidado"]:
+        estado_pdf = "consolidado parcial" if resultado["es_parcial"] else "consolidado"
+        partes.append(f"PDF {estado_pdf} actualizado.")
+    if resultado["limitado"]:
+        partes.append(
+            "El PJN aplicó límite temporal de descargas; los PDFs ya bajados "
+            "quedaron guardados para retomar más tarde.",
+        )
+    return " ".join(partes)
+
+
+def _prefijar_progreso(
+    al_progresar: Callable[[str], None] | None,
+    prefijo: str,
+) -> Callable[[str], None] | None:
+    if al_progresar is None:
+        return None
+    return lambda mensaje: al_progresar(f"{prefijo} {mensaje}")
+
+
+def _sincronizar_actuaciones_en_lote(
+    cuit_norm: str,
+    exp: ExpedientePJN,
+    cliente: ClientePJN,
+    notificar: Callable[[str], None] | None,
+) -> tuple[int, int, bool]:
+    """Sincroniza actuaciones de un expediente durante una corrida masiva."""
+    if notificar is not None:
+        notificar(f"{exp.clave}: actualizando actuaciones...")
+    try:
+        creadas, _ = sincronizar_actuaciones_expediente(
+            cuit_norm,
+            exp,
+            cliente=cliente,
+        )
+    except SesionPJNExpirada:
+        raise
+    except RateLimitPJN:
+        return 0, 0, True
+    except ErrorPJN:
+        logger.warning(
+            "Error sincronizando actuaciones de %s (pjn_id=%s).",
+            exp.clave,
+            exp.pjn_id,
+            exc_info=True,
+        )
+        return 0, 1, False
+    return creadas, 0, False
+
+
+def _formatear_resumen_documentos(
+    *,
+    actuaciones: int,
+    descargados: int,
+    consolidados: int,
+    errores: int,
+    limitado: bool,
+) -> str:
+    partes = ["Proceso finalizado."]
+    if actuaciones:
+        partes.append(f"Actuaciones nuevas: {actuaciones}.")
+    partes.append(f"PDFs descargados: {descargados}.")
+    partes.append(f"Expedientes consolidados: {consolidados}.")
+    if errores:
+        partes.append(f"Errores: {errores}.")
+    if limitado:
+        partes.append(
+            "El PJN aplicó límite temporal de descargas; se conservaron todos "
+            "los PDFs cacheados y se consolidó lo disponible.",
+        )
+    return " ".join(partes)
+
+
+def _consolidar_solo_local(
+    exp: ExpedientePJN,
+    notificar: Callable[[str], None] | None,
+) -> int:
+    if not consolidacion_necesaria(exp):
+        return 0
+    _emitir_progreso(notificar, f"{exp.clave}: consolidando PDFs locales...")
+    return 1 if consolidar_expediente_pjn(exp) else 0
+
+
+def ejecutar_sincronizacion_documentos_pjn(
+    cuit: str,
+    *,
+    pausa_segundos: float = PAUSA_DESCARGA_PDF_SEGUNDOS,
+    sincronizar_actuaciones: bool = True,
+    al_progresar: Callable[[str], None] | None = None,
+) -> str:
+    """Sincroniza actuaciones, baja PDFs faltantes y genera consolidados."""
+    cuit_norm = normalizar_cuit(cuit)
+    expedientes = list(
+        ExpedientePJN.objects.filter(cuit_usuario=cuit_norm).order_by(
+            "-fecha_ult_actuacion",
+            "clave",
+        ),
+    )
+    if not expedientes:
+        return "No hay expedientes sincronizados para procesar."
+
+    cliente = crear_cliente_desde_sesion(obtener_sesion_activa(cuit_norm))
+    total_exps = len(expedientes)
+    total_actuaciones = 0
+    total_descargados = 0
+    total_consolidados = 0
+    total_errores = 0
+    limitado_global = False
+
+    for indice, exp in enumerate(expedientes, start=1):
+        notificar = _prefijar_progreso(al_progresar, f"({indice}/{total_exps})")
+        if limitado_global:
+            total_consolidados += _consolidar_solo_local(exp, notificar)
+            continue
+
+        if sincronizar_actuaciones:
+            creadas, err_act, limitado_global = _sincronizar_actuaciones_en_lote(
+                cuit_norm,
+                exp,
+                cliente,
+                notificar,
+            )
+            total_actuaciones += creadas
+            total_errores += err_act
+            if limitado_global:
+                total_consolidados += _consolidar_solo_local(exp, notificar)
+                continue
+
+        resultado = descargar_pdfs_de_expediente(
+            cuit_norm,
+            exp,
+            pausa_segundos=pausa_segundos,
+            consolidar=True,
+            cliente=cliente,
+            al_progresar=notificar,
+        )
+        total_descargados += resultado["descargados"]
+        total_errores += resultado["errores"]
+        total_consolidados += int(bool(resultado["consolidado"]))
+        limitado_global = bool(resultado["limitado"])
+
+    return _formatear_resumen_documentos(
+        actuaciones=total_actuaciones,
+        descargados=total_descargados,
+        consolidados=total_consolidados,
+        errores=total_errores,
+        limitado=limitado_global,
+    )

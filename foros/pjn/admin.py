@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.contrib import admin
 
 from .models import ActuacionPJN
+from .models import DocumentoConsolidadoPJN
 from .models import ExpedientePJN
 from .models import NovedadPJN
 from .models import SesionPJN
@@ -72,3 +73,21 @@ class NovedadPJNAdmin(admin.ModelAdmin):
     )
     list_filter = ("tipo", "procesada", "vista")
     search_fields = ("expediente__clave", "cuit_usuario", "detalle")
+
+
+@admin.register(DocumentoConsolidadoPJN)
+class DocumentoConsolidadoPJNAdmin(admin.ModelAdmin):
+    list_display = (
+        "expediente",
+        "nombre_original",
+        "cantidad_documentos",
+        "total_documentos_expediente",
+        "es_parcial",
+        "fecha_creacion",
+    )
+    list_filter = ("es_parcial",)
+    search_fields = (
+        "nombre_original",
+        "expediente__clave",
+        "expediente__cuit_usuario",
+    )

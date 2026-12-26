@@ -75,6 +75,8 @@ def test_autenticar_en_pjn_flujo_completo() -> None:
     session.cookies = {}
 
     def fake_get(url, params=None, timeout=None):
+        assert params["client_id"] == "pjn-scw"
+        assert params["redirect_uri"] == "https://scw-beta.pjn.gov.ar/"
         estado_enviado["state"] = params["state"]
         estado_enviado["challenge"] = params["code_challenge"]
         assert params["code_challenge_method"] == "S256"
@@ -92,7 +94,7 @@ def test_autenticar_en_pjn_flujo_completo() -> None:
             resp.status_code = 302
             resp.headers = {
                 "Location": (
-                    "https://portalpjn.pjn.gov.ar/auth/callback"
+                    "https://scw-beta.pjn.gov.ar/"
                     f"?state={estado_enviado['state']}&code=code-oidc-1"
                 ),
             }
@@ -146,7 +148,7 @@ def test_autenticar_en_pjn_state_distinto_lanza_error() -> None:
     resp_post = MagicMock(
         status_code=302,
         headers={
-            "Location": "https://portalpjn.pjn.gov.ar/auth/callback?state=otro&code=c1",
+            "Location": "https://scw-beta.pjn.gov.ar/?state=otro&code=c1",
         },
     )
     session.get.return_value = resp_get

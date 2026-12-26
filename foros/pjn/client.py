@@ -74,10 +74,15 @@ class ClientePJN:
         )
         cookies = dict(self.datos_sesion.get("cookies") or {})
         cookies.setdefault("SCW_BETA_ENABLED", "true")
+        self.datos_sesion["cookies"] = cookies
         self.session.cookies.update(cookiejar_from_dict(cookies))
+        self._expedientes_autorizados: set[int] = set()
 
     def _renovar_tokens(self) -> None:
-        nuevos = refrescar_token(self.datos_sesion, session=self.session)
+        nuevos = dict(refrescar_token(self.datos_sesion, session=self.session))
+        cookies = dict(nuevos.get("cookies") or {})
+        cookies.update(dict_from_cookiejar(self.session.cookies))
+        nuevos["cookies"] = cookies
         self.datos_sesion = nuevos
         if self._al_actualizar_sesion is not None:
             self._al_actualizar_sesion(dict(nuevos))
@@ -87,7 +92,31 @@ class ClientePJN:
             self._renovar_tokens()
 
     def _sincronizar_cookies(self) -> None:
-        self.datos_sesion["cookies"] = dict_from_cookiejar(self.session.cookies)
+        nuevas = dict_from_cookiejar(self.session.cookies)
+        if nuevas != (self.datos_sesion.get("cookies") or {}):
+            self.datos_sesion["cookies"] = nuevas
+            if self._al_actualizar_sesion is not None:
+                self._al_actualizar_sesion(dict(self.datos_sesion))
+
+    def _verificar_estado_http(
+        self,
+        resp: requests.Response,
+        path: str,
+    ) -> None:
+        if resp.status_code == requests.codes.too_many_requests:
+            logger.warning("SCW devolvió HTTP 429 en %s.", path)
+            msg = "El PJN limitó temporalmente las solicitudes (HTTP 429)."
+            raise RateLimitPJN(msg)
+
+        if resp.status_code >= _HTTP_ERROR_SERVIDOR:
+            logger.warning("SCW devolvió HTTP %d en %s.", resp.status_code, path)
+            msg = f"SCW devolvió error de servidor (HTTP {resp.status_code})."
+            raise SolicitudIncompletaPJN(msg)
+
+        if resp.status_code != requests.codes.ok:
+            logger.warning("SCW devolvió HTTP %d en %s.", resp.status_code, path)
+            msg = f"SCW devolvió HTTP {resp.status_code} en {path}."
+            raise RespuestaInesperadaPJN(msg)
 
     def _request(
         self,
@@ -95,12 +124,14 @@ class ClientePJN:
         path: str,
         *,
         params: dict[str, Any] | None = None,
+        referer: str | None = None,
         reintento_auth: bool = True,
     ) -> requests.Response:
         self._asegurar_token_vigente()
         url = f"{self.base_url}{path}"
         headers = {
             "Authorization": f"Bearer {self.datos_sesion.get('access_token', '')}",
+            "Referer": referer or f"{self.base_url}/",
         }
         try:
             resp = self.session.request(
@@ -116,29 +147,42 @@ class ClientePJN:
 
         self._sincronizar_cookies()
 
-        if resp.status_code in (401, 403):
+        if resp.status_code == requests.codes.unauthorized:
+            if reintento_auth:
+                logger.debug("SCW devolvió HTTP 401 en %s; renovando token.", path)
+                self._renovar_tokens()
+                return self._request(
+                    method,
+                    path,
+                    params=params,
+                    referer=referer,
+                    reintento_auth=False,
+                )
+            logger.warning("SCW devolvió HTTP 401 tras renovar token en %s.", path)
+            raise SesionPJNExpirada
+
+        if resp.status_code == requests.codes.forbidden:
+            logger.warning(
+                "SCW devolvió HTTP 403 en %s (reintento_auth=%s): %s",
+                path,
+                reintento_auth,
+                (resp.text or "")[:300],
+            )
             if reintento_auth:
                 self._renovar_tokens()
                 return self._request(
                     method,
                     path,
                     params=params,
+                    referer=referer,
                     reintento_auth=False,
                 )
-            raise SesionPJNExpirada
-
-        if resp.status_code == requests.codes.too_many_requests:
-            msg = "El PJN limitó temporalmente las solicitudes (HTTP 429)."
-            raise RateLimitPJN(msg)
-
-        if resp.status_code >= _HTTP_ERROR_SERVIDOR:
-            msg = f"SCW devolvió error de servidor (HTTP {resp.status_code})."
+            if path == "/api/usuario/info":
+                raise SesionPJNExpirada
+            msg = f"SCW denegó el acceso (HTTP 403) en {path}."
             raise SolicitudIncompletaPJN(msg)
 
-        if resp.status_code != requests.codes.ok:
-            msg = f"SCW devolvió HTTP {resp.status_code} en {path}."
-            raise RespuestaInesperadaPJN(msg)
-
+        self._verificar_estado_http(resp, path)
         return resp
 
     def _get_json(
@@ -146,8 +190,9 @@ class ClientePJN:
         path: str,
         *,
         params: dict[str, Any] | None = None,
+        referer: str | None = None,
     ) -> dict[str, Any]:
-        resp = self._request("GET", path, params=params)
+        resp = self._request("GET", path, params=params, referer=referer)
         try:
             data = resp.json()
         except ValueError as exc:
@@ -163,6 +208,7 @@ class ClientePJN:
         path: str,
         *,
         params_base: dict[str, Any] | None = None,
+        referer: str | None = None,
         page_size: int = PAGE_SIZE_DEFECTO,
         max_paginas: int | None = None,
     ) -> list[dict[str, Any]]:
@@ -172,7 +218,7 @@ class ClientePJN:
             params = dict(params_base or {})
             params["page"] = pagina
             params["pageSize"] = page_size
-            data = self._get_json(path, params=params)
+            data = self._get_json(path, params=params, referer=referer)
             items = data.get("items")
             if not isinstance(items, list):
                 msg = f"La respuesta paginada de {path} no contiene 'items'."
@@ -199,6 +245,7 @@ class ClientePJN:
                 "onlyDejarNota": "false",
                 "perfil": perfil,
             },
+            referer=f"{self.base_url}/mis-relacionados",
             page_size=page_size,
         )
 
@@ -209,11 +256,26 @@ class ClientePJN:
     ) -> list[dict[str, Any]]:
         return self._paginar(
             "/api/expedientes/mis-favoritos",
+            referer=f"{self.base_url}/mis-favoritos",
             page_size=page_size,
         )
 
     def obtener_expediente(self, pjn_id: int) -> dict[str, Any]:
-        return self._get_json(f"/api/expedientes/{pjn_id}")
+        return self._get_json(
+            f"/api/expedientes/{pjn_id}",
+            referer=f"{self.base_url}/expediente/{pjn_id}",
+        )
+
+    def asegurar_acceso_expediente(self, pjn_id: int) -> None:
+        """Consulta el expediente para inicializar su acceso en la sesión SCW."""
+        if pjn_id in self._expedientes_autorizados:
+            return
+        data = self.obtener_expediente(pjn_id)
+        acceso = data.get("acceso")
+        if acceso and acceso != "PERMITIDO":
+            msg = f"SCW informó acceso '{acceso}' para el expediente {pjn_id}."
+            raise SolicitudIncompletaPJN(msg)
+        self._expedientes_autorizados.add(pjn_id)
 
     def listar_actuaciones(
         self,
@@ -222,6 +284,7 @@ class ClientePJN:
         page_size: int = PAGE_SIZE_DEFECTO,
         max_paginas: int | None = None,
     ) -> list[dict[str, Any]]:
+        self.asegurar_acceso_expediente(pjn_id)
         return self._paginar(
             f"/api/actuaciones/{pjn_id}",
             params_base={
@@ -233,6 +296,7 @@ class ClientePJN:
                 "otrasActuaciones": "true",
                 "desc": "true",
             },
+            referer=f"{self.base_url}/expediente/{pjn_id}",
             page_size=page_size,
             max_paginas=max_paginas,
         )
@@ -245,9 +309,12 @@ class ClientePJN:
         es_actual: bool = True,
     ) -> tuple[bytes, str, int | None]:
         """Descarga el PDF de una actuación usando el flujo de 3 pasos de SCW."""
+        self.asegurar_acceso_expediente(pjn_id_exp)
+        referer = f"{self.base_url}/expediente/{pjn_id_exp}"
         info = self._get_json(
             f"/api/actuaciones/{pjn_id_exp}/{pjn_id_act}/documento-info",
             params={"actual": str(es_actual).lower()},
+            referer=referer,
         )
         doc_id = info.get("id")
         tipo_doc = info.get("tipo")
@@ -259,6 +326,7 @@ class ClientePJN:
             "GET",
             "/api/documentos/access",
             params={"id": doc_id, "tipoDoc": tipo_doc},
+            referer=referer,
         )
         remaining = _parsear_rate_limit_remaining(resp_access.headers)
         try:
@@ -276,6 +344,7 @@ class ClientePJN:
             "GET",
             "/api/documentos/download",
             params={"id": doc_id, "tipoDoc": tipo_doc, "key": key},
+            referer=referer,
         )
         contenido = resp_pdf.content
         if not contenido:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 from typing import Any
 
 from celery import shared_task
@@ -10,9 +11,22 @@ from .models import ExpedientePJN
 from .polling import ejecutar_polling_usuario_pjn
 from .polling import encolar_polling_pjn
 from .services import descargar_pdfs_de_expediente
+from .services import ejecutar_sincronizacion_documentos_pjn
+from .services import ejecutar_sincronizacion_individual_pjn
 from .services import sincronizar_actuaciones_expediente
 from .services import sincronizar_expedientes_pjn
 from .services import sincronizar_todas_las_actuaciones
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+
+def _notificador_progreso(tarea) -> Callable[[str], None]:
+    def _notificar(mensaje: str) -> None:
+        if getattr(tarea.request, "id", None):
+            tarea.update_state(state="PROGRESS", meta={"mensaje": mensaje})
+
+    return _notificar
 
 
 @shared_task(
@@ -69,7 +83,48 @@ def descargar_pdfs_expediente_pjn_task(
     expediente_pk: int,
 ) -> dict[str, Any]:
     expediente = ExpedientePJN.objects.get(pk=expediente_pk, cuit_usuario=cuit)
-    return descargar_pdfs_de_expediente(cuit, expediente)
+    notificar = _notificador_progreso(self)
+    if not expediente.actuaciones.exists():
+        notificar(f"{expediente.clave}: actualizando actuaciones...")
+        sincronizar_actuaciones_expediente(cuit, expediente)
+    return descargar_pdfs_de_expediente(
+        cuit,
+        expediente,
+        consolidar=True,
+        al_progresar=notificar,
+    )
+
+
+@shared_task(
+    bind=True,
+    name="pjn.descargar_documentos_todos",
+    soft_time_limit=3600,
+    time_limit=3660,
+)
+def descargar_documentos_todos_pjn_task(self, cuit: str) -> str:
+    return ejecutar_sincronizacion_documentos_pjn(
+        cuit,
+        sincronizar_actuaciones=True,
+        al_progresar=_notificador_progreso(self),
+    )
+
+
+@shared_task(
+    bind=True,
+    name="pjn.sincronizacion_individual",
+    soft_time_limit=1800,
+    time_limit=1860,
+)
+def sincronizacion_individual_pjn_task(
+    self,
+    cuit: str,
+    expediente_pk: int,
+) -> str:
+    return ejecutar_sincronizacion_individual_pjn(
+        cuit,
+        expediente_pk,
+        al_progresar=_notificador_progreso(self),
+    )
 
 
 @shared_task(name="pjn.encolar_polling_cambios")

@@ -14,6 +14,7 @@ from foros.pjn import services
 from foros.pjn.client import ClientePJN
 from foros.pjn.exceptions import RateLimitPJN
 from foros.pjn.exceptions import SesionPJNExpirada
+from foros.pjn.exceptions import SolicitudIncompletaPJN
 from foros.pjn.models import ActuacionPJN
 from foros.pjn.models import ExpedientePJN
 from foros.pjn.models import NovedadPJN
@@ -114,6 +115,9 @@ def test_cliente_pagina_y_descarga_pdf_en_tres_pasos() -> None:
                     "items": [_item_exp(2, "FCR 2/2026")],
                     "hasNext": False,
                 }
+            return resp
+        if url.endswith("/api/expedientes/1"):
+            resp.json.return_value = {"acceso": "PERMITIDO", "expediente": {"id": 1}}
             return resp
         if url.endswith("/documento-info"):
             resp.json.return_value = {"id": "enc-id==", "tipo": "despacho"}
@@ -303,3 +307,118 @@ def test_polling_detecta_novedad_y_expira_sesion() -> None:
     sesion = SesionPJN.objects.get(cuit=CUIT)
     assert sesion.estado == SesionPJN.Estado.EXPIRADA
     assert sesion.tokens_cifrados == ""
+
+
+def test_listar_actuaciones_autoriza_expediente_una_vez() -> None:
+    session = _fake_session()
+    llamadas: list[str] = []
+
+    def fake_request(method, url, params=None, headers=None, timeout=None):
+        llamadas.append(url)
+        resp = MagicMock(status_code=200, headers={})
+        if url.endswith("/api/expedientes/42"):
+            assert headers["Referer"].endswith("/expediente/42")
+            resp.json.return_value = {"acceso": "PERMITIDO"}
+            return resp
+        if url.endswith("/api/actuaciones/42"):
+            resp.json.return_value = {"items": [_item_act(900)], "hasNext": False}
+            return resp
+        if url.endswith("/documento-info"):
+            resp.json.return_value = {"id": "enc==", "tipo": "despacho"}
+            return resp
+        if url.endswith("/api/documentos/access"):
+            resp.json.return_value = {"code": "k"}
+            return resp
+        if url.endswith("/api/documentos/download"):
+            resp.content = b"%PDF-1.4 ok"
+            return resp
+        raise AssertionError(url)
+
+    session.request.side_effect = fake_request
+    cliente = ClientePJN(
+        {
+            "access_token": "tok",
+            "refresh_token": "ref",
+            "expires_at": time.time() + 300,
+        },
+        session=session,
+    )
+
+    items = cliente.listar_actuaciones(42)
+    assert len(items) == 1
+    assert llamadas[0].endswith("/api/expedientes/42")
+    assert llamadas[1].endswith("/api/actuaciones/42")
+
+    cliente.descargar_pdf_actuacion(42, 900)
+    assert sum(1 for u in llamadas if u.endswith("/api/expedientes/42")) == 1
+
+
+def test_403_en_actuaciones_no_expira_sesion_y_401_si() -> None:
+    session = _fake_session()
+    resp_403 = MagicMock(status_code=403, headers={}, text="Forbidden")
+    session.request.side_effect = [resp_403, resp_403]
+
+    cliente = ClientePJN(
+        {
+            "access_token": "tok",
+            "refresh_token": "ref",
+            "expires_at": time.time() + 300,
+        },
+        session=session,
+    )
+    with (
+        patch(
+            "foros.pjn.client.refrescar_token",
+            return_value={
+                "access_token": "tok-2",
+                "refresh_token": "ref-2",
+                "expires_at": time.time() + 300,
+            },
+        ),
+        pytest.raises(SolicitudIncompletaPJN, match="HTTP 403"),
+    ):
+        cliente.obtener_expediente(42)
+
+    resp_401 = MagicMock(status_code=401, headers={}, text="Unauthorized")
+    session.request.side_effect = [resp_401, resp_401]
+    with (
+        patch(
+            "foros.pjn.client.refrescar_token",
+            return_value={
+                "access_token": "tok-3",
+                "refresh_token": "ref-3",
+                "expires_at": time.time() + 300,
+            },
+        ),
+        pytest.raises(SesionPJNExpirada),
+    ):
+        cliente.obtener_expediente(42)
+
+
+def test_sincronizar_todas_las_actuaciones_continua_ante_error_individual() -> None:
+    _crear_sesion_activa()
+    ExpedientePJN.objects.create(
+        cuit_usuario=CUIT,
+        pjn_id=101,
+        clave="FCR 101/2026",
+        caratula="FALLA",
+    )
+    ExpedientePJN.objects.create(
+        cuit_usuario=CUIT,
+        pjn_id=102,
+        clave="FCR 102/2026",
+        caratula="OK",
+    )
+    cliente = MagicMock()
+    cliente.listar_actuaciones.side_effect = [
+        SolicitudIncompletaPJN("HTTP 403"),
+        [_item_act(700)],
+    ]
+
+    with patch("foros.pjn.services.crear_cliente_desde_sesion", return_value=cliente):
+        res = services.sincronizar_todas_las_actuaciones(CUIT)
+
+    assert res["expedientes"] == 1
+    assert res["actuaciones_creadas"] == 1
+    assert res["errores"] == 1
+    assert SesionPJN.objects.get(cuit=CUIT).estado == SesionPJN.Estado.ACTIVA
