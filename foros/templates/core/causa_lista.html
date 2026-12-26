@@ -4,8 +4,10 @@
 
 {% block content %}
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h3 mb-0">Causas</h1>
-    <a class="btn btn-primary btn-sm" href="{% url 'core:causa_crear' %}">Nueva causa</a>
+    <h1 class="h3 mb-0">{% if es_cliente %}Mis causas{% else %}Causas{% endif %}</h1>
+    {% if "causas.crear" in permisos_usuario %}
+      <a class="btn btn-primary btn-sm" href="{% url 'core:causa_crear' %}">Nueva causa</a>
+    {% endif %}
   </div>
 
   <form class="row g-2 mb-3"
@@ -42,17 +44,19 @@
         {% endfor %}
       </select>
     </div>
-    <div class="col-sm-2 d-flex align-items-center">
-      <div class="form-check">
-        <input class="form-check-input"
-               type="checkbox"
-               id="mias"
-               name="mias"
-               value="1"
-               {% if mias %}checked{% endif %} />
-        <label class="form-check-label" for="mias">Sólo mías</label>
+    {% if not es_cliente %}
+      <div class="col-sm-2 d-flex align-items-center">
+        <div class="form-check">
+          <input class="form-check-input"
+                 type="checkbox"
+                 id="mias"
+                 name="mias"
+                 value="1"
+                 {% if mias %}checked{% endif %} />
+          <label class="form-check-label" for="mias">Sólo mías</label>
+        </div>
       </div>
-    </div>
+    {% endif %}
     <div class="col-sm-4 col-md-3">
       <label class="visually-hidden" for="orden">Ordenar por</label>
       <select class="form-select" id="orden" name="orden">
@@ -90,19 +94,28 @@
               <tr>
                 <td class="font-mono-data">
                   <a href="{% url 'core:causa_detalle' causa.pk %}">{{ causa.numero }}</a>
-                  {% if causa.sistema %}<span class="badge bg-body-secondary text-body border ms-1">{{ causa.sistema }}</span>{% endif %}
+                  {% if causa.sistema and not es_cliente %}<span class="badge bg-body-secondary text-body border ms-1">{{ causa.sistema }}</span>{% endif %}
                 </td>
                 <td>{{ causa.caratula|default:"—" }}</td>
                 <td>{{ causa.estado|default:"—" }}</td>
                 <td>{{ causa.juzgado.nombre|default:"—" }}</td>
                 <td class="font-mono-data">{{ causa.fecha_ult_mov|date:"d/m/Y"|default:"—" }}</td>
                 <td class="text-end text-nowrap">
-                  <a class="btn btn-sm btn-outline-primary me-1"
-                     href="{% url 'core:tablero_causas' %}?causa={{ causa.pk }}"
-                     aria-label="Abrir {{ causa.numero }} en tablero">Tablero</a>
-                  <a class="btn btn-sm btn-outline-secondary"
-                     href="{% url 'core:causa_editar' causa.pk }}"
-                     aria-label="Editar causa {{ causa.numero }}">Editar</a>
+                  {% if "tablero.ver" in permisos_usuario %}
+                    <a class="btn btn-sm btn-outline-primary me-1"
+                       href="{% url 'core:tablero_causas' %}?causa={{ causa.pk }}"
+                       aria-label="Abrir {{ causa.numero }} en tablero">Tablero</a>
+                  {% endif %}
+                  {% if "causas.editar" in permisos_usuario %}
+                    <a class="btn btn-sm btn-outline-secondary"
+                       href="{% url 'core:causa_editar' causa.pk }}"
+                       aria-label="Editar causa {{ causa.numero }}">Editar</a>
+                  {% endif %}
+                  {% if es_cliente %}
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="{% url 'core:causa_detalle' causa.pk %}"
+                       aria-label="Ver causa {{ causa.numero }}">Ver</a>
+                  {% endif %}
                 </td>
               </tr>
             {% empty %}
@@ -111,9 +124,13 @@
                   {% if q or estado or juzgado or mias %}
                     No hay causas que coincidan con el filtro.
                     <a class="ms-1" href="{% url 'core:causa_lista' %}">Limpiar filtros</a>
+                  {% elif es_cliente %}
+                    Todavía no tenés causas autorizadas para consultar.
                   {% else %}
                     Todavía no hay causas cargadas.
-                    <a class="ms-1" href="{% url 'core:causa_crear' %}">Crear causa</a>
+                    {% if "causas.crear" in permisos_usuario %}
+                      <a class="ms-1" href="{% url 'core:causa_crear' %}">Crear causa</a>
+                    {% endif %}
                   {% endif %}
                 </td>
               </tr>

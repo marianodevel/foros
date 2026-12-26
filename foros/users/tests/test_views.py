@@ -9,6 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
+from django.http import Http404
 from django.http import HttpRequest
 from django.http import HttpResponseRedirect
 from django.urls import reverse
@@ -91,10 +92,24 @@ class TestUserRedirectView:
 class TestUserDetailView:
     def test_authenticated(self, user: User, rf: RequestFactory):
         request = rf.get("/fake-url/")
-        request.user = UserFactory.create()
+        request.user = user
         response = user_detail_view(request, username=user.username)
 
         assert response.status_code == HTTPStatus.OK
+
+    def test_other_user_not_found(self, user: User, rf: RequestFactory, client):
+        other = UserFactory.create()
+        request = rf.get("/fake-url/")
+        request.user = other
+
+        with pytest.raises(Http404):
+            user_detail_view(request, username=user.username)
+
+        client.force_login(other)
+        response = client.get(
+            reverse("users:detail", kwargs={"username": user.username}),
+        )
+        assert response.status_code == HTTPStatus.NOT_FOUND
 
     def test_not_authenticated(self, user: User, rf: RequestFactory):
         request = rf.get("/fake-url/")
@@ -105,3 +120,15 @@ class TestUserDetailView:
         assert isinstance(response, HttpResponseRedirect)
         assert response.status_code == HTTPStatus.FOUND
         assert response.url == f"{login_url}?next=/fake-url/"
+
+    def test_navbar_links_to_profile_and_cuentas(self, user: User, client):
+        client.force_login(user)
+        detail_url = reverse("users:detail", kwargs={"username": user.username})
+
+        dashboard_response = client.get(reverse("dashboard"))
+        assert dashboard_response.status_code == HTTPStatus.OK
+        assert f'href="{detail_url}"'.encode() in dashboard_response.content
+
+        detail_response = client.get(detail_url)
+        assert detail_response.status_code == HTTPStatus.OK
+        assert f'href="{reverse("core:cuentas")}"'.encode() in detail_response.content

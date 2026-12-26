@@ -9,10 +9,12 @@ from django.shortcuts import get_object_or_404
 from django.shortcuts import redirect
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from foros.contactos.constants import TipoContacto
 from foros.contactos.models import Contacto
+from foros.users.permisos_catalogo import PermisoEstudio
 
 from .constants import ColorTablero
 from .constants import EstadoCausa
@@ -24,6 +26,9 @@ from .models import Causa
 from .models import CausaContacto
 from .models import CuentaExterna
 from .permisos import causas_visibles
+from .permisos import exigir_permiso
+from .permisos import puede_autorizar_clientes
+from .permisos import requiere_permiso
 
 POR_PAGINA = 20
 
@@ -53,7 +58,7 @@ def _ordenar_causas(causas, orden: str):
     return causas.order_by(*campos)
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.CAUSAS_VER.value)
 def causa_lista(request):
     visibles = causas_visibles(request.user)
     causas = visibles.select_related(
@@ -77,7 +82,7 @@ def causa_lista(request):
         causas = causas.filter(estado__iexact=estado)
     if juzgado_id.isdigit():
         causas = causas.filter(juzgado_id=int(juzgado_id))
-    if solo_mias:
+    if solo_mias and not request.user.es_cliente:
         causas = causas.filter(usuarios__usuario=request.user).distinct()
 
     causas = _ordenar_causas(causas, orden)
@@ -100,11 +105,13 @@ def causa_lista(request):
         # mostrar dos "civil uno" (ver ``espejo._juzgado``): es una
         # inconsistencia de nomenclatura del origen y se conserva a propósito.
         "juzgados": Contacto.objects.filter(
+            estudio=request.user.estudio,
             tipo=TipoContacto.JUZGADO,
             causas_juzgado__in=visibles,
         )
         .distinct()
         .order_by("nombre"),
+        "es_cliente": bool(request.user.es_cliente),
         "es_htmx": bool(request.headers.get("HX-Request")),
     }
     if request.headers.get("HX-Request"):
@@ -112,11 +119,23 @@ def causa_lista(request):
     return render(request, "core/causa_lista.html", contexto)
 
 
-def _contexto_contactos(causa: Causa, form: CausaContactoForm | None = None):
+def _contexto_contactos(
+    causa: Causa,
+    form: CausaContactoForm | None = None,
+    usuario=None,
+):
     return {
         "causa": causa,
-        "vinculos": causa.contactos.select_related("contacto", "rol"),
-        "form_contacto": form or CausaContactoForm(),
+        "vinculos": causa.contactos.select_related(
+            "contacto",
+            "contacto__usuario_portal",
+            "rol",
+            "autorizado_por",
+        ),
+        "form_contacto": form or CausaContactoForm(usuario=usuario),
+        "puede_autorizar_clientes": (
+            puede_autorizar_clientes(usuario) if usuario is not None else False
+        ),
     }
 
 
@@ -144,7 +163,7 @@ def _expediente_y_movimientos_siped(causa: Causa):
     return expediente, list(movimientos)
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.CAUSAS_VER.value)
 def causa_detalle(request, pk: int):
     causa = get_object_or_404(
         causas_visibles(request.user).select_related(
@@ -156,7 +175,24 @@ def causa_detalle(request, pk: int):
         pk=pk,
     )
     expediente_siped, movimientos = _expediente_y_movimientos_siped(causa)
-    contexto = _contexto_contactos(causa)
+    if request.user.es_cliente:
+        contexto = {
+            "causa": causa,
+            "vinculos": [],
+            "form_contacto": None,
+            "usuarios": [],
+            "eventos": list(causa.eventos.order_by("inicio")),
+            "pendientes": [],
+            "pendientes_activos_count": 0,
+            "expediente_siped": expediente_siped,
+            "movimientos": movimientos,
+            "tab_inicial": "movimientos" if expediente_siped else "eventos",
+            "es_cliente": True,
+            "puede_autorizar_clientes": False,
+        }
+        return render(request, "core/causa_detalle.html", contexto)
+
+    contexto = _contexto_contactos(causa, usuario=request.user)
     pendientes = list(
         causa.celdas_tablero.order_by(
             "orden",
@@ -173,23 +209,31 @@ def causa_detalle(request, pk: int):
     contexto["expediente_siped"] = expediente_siped
     contexto["movimientos"] = movimientos
     contexto["tab_inicial"] = "movimientos" if expediente_siped else "eventos"
+    contexto["es_cliente"] = False
     return render(request, "core/causa_detalle.html", contexto)
 
 
 @login_required
 def causa_formulario(request, pk: int | None = None):
+    permiso_req = (
+        PermisoEstudio.CAUSAS_EDITAR.value
+        if pk
+        else PermisoEstudio.CAUSAS_CREAR.value
+    )
+    exigir_permiso(request.user, permiso_req)
     causa = (
         get_object_or_404(causas_visibles(request.user), pk=pk)
         if pk
         else None
     )
-    form = CausaForm(request.POST or None, instance=causa)
+    form = CausaForm(request.POST or None, instance=causa, usuario=request.user)
 
     if request.method == "POST" and form.is_valid():
         causa = form.save(commit=False)
         causa.actualizado_por = request.user
         if causa.pk is None:
             causa.creado_por = request.user
+            causa.estudio = request.user.estudio
         causa.save()
         messages.success(request, "Causa guardada.")
         return redirect("core:causa_detalle", pk=causa.pk)
@@ -206,7 +250,7 @@ def causa_formulario(request, pk: int | None = None):
     return render(request, "core/causa_formulario.html", contexto)
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.CAUSAS_ELIMINAR.value)
 def causa_eliminar(request, pk: int):
     causa = get_object_or_404(causas_visibles(request.user), pk=pk)
     if request.method == "POST":
@@ -226,11 +270,11 @@ def causa_eliminar(request, pk: int):
     )
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.CAUSAS_EDITAR.value)
 @require_POST
 def causa_contacto_agregar(request, pk: int):
     causa = get_object_or_404(causas_visibles(request.user), pk=pk)
-    form = CausaContactoForm(request.POST)
+    form = CausaContactoForm(request.POST, usuario=request.user)
     if form.is_valid():
         vinculo = form.save(commit=False)
         vinculo.causa = causa
@@ -240,12 +284,12 @@ def causa_contacto_agregar(request, pk: int):
         messages.error(request, "No se pudo vincular el contacto.")
 
     if request.headers.get("HX-Request"):
-        contexto = _contexto_contactos(causa, form)
+        contexto = _contexto_contactos(causa, form, usuario=request.user)
         return render(request, "core/causa_detalle.html#contactos", contexto)
     return redirect("core:causa_detalle", pk=causa.pk)
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.CAUSAS_EDITAR.value)
 @require_POST
 def causa_contacto_quitar(request, pk: int, vinculo_pk: int):
     causa = get_object_or_404(causas_visibles(request.user), pk=pk)
@@ -256,7 +300,49 @@ def causa_contacto_quitar(request, pk: int, vinculo_pk: int):
         return render(
             request,
             "core/causa_detalle.html#contactos",
-            _contexto_contactos(causa),
+            _contexto_contactos(causa, usuario=request.user),
+        )
+    return redirect("core:causa_detalle", pk=causa.pk)
+
+
+@requiere_permiso(PermisoEstudio.CAUSAS_AUTORIZAR_CLIENTES.value)
+@require_POST
+def causa_contacto_autorizar(request, pk: int, vinculo_pk: int):
+    causa = get_object_or_404(causas_visibles(request.user), pk=pk)
+    vinculo = get_object_or_404(
+        CausaContacto.objects.select_related("contacto"),
+        pk=vinculo_pk,
+        causa=causa,
+    )
+    if vinculo.contacto.tipo != TipoContacto.CLIENTE:
+        messages.error(
+            request,
+            "Solo se puede autorizar acceso al portal a contactos de tipo cliente.",
+        )
+    else:
+        nuevo_estado = not vinculo.autorizado_portal
+        vinculo.autorizado_portal = nuevo_estado
+        vinculo.autorizado_por = request.user if nuevo_estado else None
+        vinculo.autorizado_en = timezone.now() if nuevo_estado else None
+        vinculo.save(
+            update_fields=["autorizado_portal", "autorizado_por", "autorizado_en"],
+        )
+        if nuevo_estado:
+            messages.success(
+                request,
+                f"Se autorizó el acceso de {vinculo.contacto.nombre} a esta causa.",
+            )
+        else:
+            messages.success(
+                request,
+                f"Se revocó el acceso de {vinculo.contacto.nombre} a esta causa.",
+            )
+
+    if request.headers.get("HX-Request"):
+        return render(
+            request,
+            "core/causa_detalle.html#contactos",
+            _contexto_contactos(causa, usuario=request.user),
         )
     return redirect("core:causa_detalle", pk=causa.pk)
 

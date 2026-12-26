@@ -13,13 +13,17 @@ from foros.agenda.fechas import parsear_fecha
 from foros.core.constants import ColorTablero
 from foros.core.models import CeldaTablero
 from foros.core.permisos import causas_visibles
+from foros.core.permisos import tiene_permiso
 from foros.siped.models import NovedadSIPED
 from foros.siped.models import SesionSIPED
+from foros.users.permisos_catalogo import PermisoEstudio
 
 
 def home_view(request):
-    """Portada pública o redirección al dashboard si el usuario ya ingresó."""
+    """Portada pública o redirección al dashboard/causas según tipo de usuario."""
     if request.user.is_authenticated:
+        if request.user.es_cliente:
+            return redirect("core:causa_lista")
         return redirect("dashboard")
     return render(request, "pages/home.html")
 
@@ -30,6 +34,8 @@ def dashboard_view(request):
     Dashboard general del estudio. Agrega información de todas las apps
     del proyecto en una vista unificada de estado operativo.
     """
+    if request.user.es_cliente:
+        return redirect("core:causa_lista")
     usuario_siped = request.session.get("siped_username")
     causas = causas_visibles(request.user)
     total_causas = causas.count()
@@ -41,15 +47,18 @@ def dashboard_view(request):
         )[:8],
     )
 
-    pendientes_qs = (
-        CeldaTablero.objects.filter(
-            causa__in=causas,
-            causa__inactiva_tablero=False,
-            color=ColorTablero.ROJO,
+    if tiene_permiso(request.user, PermisoEstudio.TABLERO_VER.value):
+        pendientes_qs = (
+            CeldaTablero.objects.filter(
+                causa__in=causas,
+                causa__inactiva_tablero=False,
+                color=ColorTablero.ROJO,
+            )
+            .select_related("causa")
+            .order_by(F("fecha").asc(nulls_last=True), "orden", "id")
         )
-        .select_related("causa")
-        .order_by(F("fecha").asc(nulls_last=True), "orden", "id")
-    )
+    else:
+        pendientes_qs = CeldaTablero.objects.none()
     total_pendientes_tablero = pendientes_qs.count()
     pendientes_tablero = list(pendientes_qs[:6])
 

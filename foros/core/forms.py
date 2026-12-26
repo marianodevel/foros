@@ -14,6 +14,7 @@ from .models import CausaContacto
 from .models import CeldaTablero
 from .models import CuentaExterna
 from .models import SistemaExterno
+from .permisos import contactos_visibles
 
 
 class FormularioBase(forms.ModelForm):
@@ -47,17 +48,22 @@ class CausaForm(FormularioBase):
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
+        contactos_qs = (
+            contactos_visibles(self.usuario)
+            if self.usuario is not None
+            else Contacto.objects.all()
+        )
         cast(
             "forms.ModelChoiceField",
             self.fields["juzgado"],
-        ).queryset = Contacto.objects.filter(
+        ).queryset = contactos_qs.filter(
             tipo=TipoContacto.JUZGADO,
             activo=True,
         )
         cast(
             "forms.ModelChoiceField",
             self.fields["organismo"],
-        ).queryset = Contacto.objects.filter(
+        ).queryset = contactos_qs.filter(
             tipo=TipoContacto.ORGANISMO,
             activo=True,
         )
@@ -71,10 +77,15 @@ class CausaContactoForm(FormularioBase):
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
+        contactos_qs = (
+            contactos_visibles(self.usuario)
+            if self.usuario is not None
+            else Contacto.objects.all()
+        )
         cast(
             "forms.ModelChoiceField",
             self.fields["contacto"],
-        ).queryset = Contacto.objects.filter(activo=True)
+        ).queryset = contactos_qs.filter(activo=True)
 
 
 class RolCausaForm(FormularioBase):

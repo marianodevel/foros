@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} — Panel del sistema{% endblock title %}
+
+{% block content %}
+  {% include "users/sistema/_tabs.html" %}
+
+  <div class="card">
+    <div class="card-header"><h2 class="h5 mb-0">{{ titulo }}</h2></div>
+    <div class="card-body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger" role="alert">
+            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.estudio.id_for_label }}">{{ form.estudio.label }}</label>
+            {{ form.estudio }}
+            {% for error in form.estudio.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.tipo.id_for_label }}">{{ form.tipo.label }}</label>
+            {{ form.tipo }}
+            {% for error in form.tipo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+          {% if es_nuevo %}
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+              {{ form.username }}
+              {% for error in form.username.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+          {% endif %}
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+            {{ form.name }}
+            {% for error in form.name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+            {{ form.email }}
+            {% for error in form.email.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6" id="grupo-rol-global">
+            <label class="form-label" for="{{ form.rol.id_for_label }}">{{ form.rol.label }}</label>
+            {{ form.rol }}
+            {% for error in form.rol.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6" id="grupo-contacto-global">
+            <label class="form-label" for="{{ form.contacto.id_for_label }}">{{ form.contacto.label }}</label>
+            {{ form.contacto }}
+            {% for error in form.contacto.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6" id="grupo-expiracion-global">
+            {% if es_nuevo %}
+              <label class="form-label" for="{{ form.duracion_horas.id_for_label }}">{{ form.duracion_horas.label }}</label>
+              {{ form.duracion_horas }}
+              {% if form.duracion_horas.help_text %}<div class="form-text">{{ form.duracion_horas.help_text }}</div>{% endif %}
+              {% for error in form.duracion_horas.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            {% else %}
+              <label class="form-label" for="{{ form.expira_en.id_for_label }}">{{ form.expira_en.label }}</label>
+              {{ form.expira_en }}
+              {% if form.expira_en.help_text %}<div class="form-text">{{ form.expira_en.help_text }}</div>{% endif %}
+              {% for error in form.expira_en.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            {% endif %}
+          </div>
+          {% if es_nuevo %}
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+              {{ form.password }}
+              {% if form.password.help_text %}<div class="form-text">{{ form.password.help_text }}</div>{% endif %}
+              {% for error in form.password.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+          {% endif %}
+        </div>
+
+        <hr class="my-4" />
+        <div class="row g-3" id="grupo-privilegios-global">
+          <div class="col-md-4">
+            <div class="form-check">
+              {{ form.is_superuser }}
+              <label class="form-check-label" for="{{ form.is_superuser.id_for_label }}">{{ form.is_superuser.label }}</label>
+            </div>
+            {% for error in form.is_superuser.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-4">
+            <div class="form-check">
+              {{ form.is_staff }}
+              <label class="form-check-label" for="{{ form.is_staff.id_for_label }}">{{ form.is_staff.label }}</label>
+            </div>
+            {% for error in form.is_staff.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+          {% if not es_nuevo %}
+            <div class="col-md-4">
+              <div class="form-check">
+                {{ form.is_active }}
+                <label class="form-check-label" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }}</label>
+              </div>
+              {% for error in form.is_active.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <a class="btn btn-secondary" href="{{ cancelar }}">Cancelar</a>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {{ roles_por_estudio|json_script:"sistema-roles-por-estudio" }}
+  {{ contactos_por_estudio|json_script:"sistema-contactos-por-estudio" }}
+{% endblock content %}
+
+{% block inline_javascript %}
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const estudioEl = document.getElementById("{{ form.estudio.id_for_label }}");
+      const tipoEl = document.getElementById("{{ form.tipo.id_for_label }}");
+      const rolEl = document.getElementById("{{ form.rol.id_for_label }}");
+      const contactoEl = document.getElementById("{{ form.contacto.id_for_label }}");
+      const grupoRol = document.getElementById("grupo-rol-global");
+      const grupoContacto = document.getElementById("grupo-contacto-global");
+      const grupoExp = document.getElementById("grupo-expiracion-global");
+      const rolesData = JSON.parse(document.getElementById("sistema-roles-por-estudio").textContent);
+      const contactosData = JSON.parse(document.getElementById("sistema-contactos-por-estudio").textContent);
+
+      const poblar = (selectEl, items) => {
+        if (!selectEl) return;
+        const actual = selectEl.value;
+        selectEl.innerHTML = "";
+        const optVacia = document.createElement("option");
+        optVacia.value = "";
+        optVacia.textContent = "---------";
+        selectEl.appendChild(optVacia);
+        (items || []).forEach((item) => {
+          const opt = document.createElement("option");
+          opt.value = String(item.id);
+          opt.textContent = item.label;
+          if (String(item.id) === actual) opt.selected = true;
+          selectEl.appendChild(opt);
+        });
+      };
+
+      const actualizar = () => {
+        const esCliente = tipoEl && tipoEl.value === "cliente";
+        if (grupoRol) grupoRol.classList.toggle("d-none", esCliente);
+        if (grupoContacto) grupoContacto.classList.toggle("d-none", !esCliente);
+        if (grupoExp) grupoExp.classList.toggle("d-none", !esCliente);
+        if (estudioEl && estudioEl.value) {
+          poblar(rolEl, rolesData[estudioEl.value]);
+          poblar(contactoEl, contactosData[estudioEl.value]);
+        }
+      };
+
+      if (estudioEl) estudioEl.addEventListener("change", actualizar);
+      if (tipoEl) tipoEl.addEventListener("change", actualizar);
+      actualizar();
+    });
+  </script>
+{% endblock inline_javascript %}

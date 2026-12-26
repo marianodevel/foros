@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Roles y permisos — {{ estudio.nombre }}{% endblock title %}
+
+{% block content %}
+  {% include "users/estudio/_tabs.html" %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 mb-0">Roles ({{ roles|length }})</h2>
+    <a class="btn btn-primary btn-sm" href="{% url 'estudio:rol_crear' %}">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo rol
+    </a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Rol</th>
+          <th>Descripción</th>
+          <th>Usuarios</th>
+          <th>Permisos</th>
+          <th class="text-end">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rol in roles %}
+          <tr>
+            <td class="fw-medium text-nowrap">
+              {{ rol.nombre }}
+              {% if rol.es_administrador %}
+                <span class="badge text-bg-primary ms-1">Admin</span>
+              {% endif %}
+              {% if rol.es_predefinido %}
+                <span class="badge text-bg-secondary ms-1">Predefinido</span>
+              {% endif %}
+            </td>
+            <td class="small text-body-secondary">{{ rol.descripcion|default:"—" }}</td>
+            <td class="tabular-nums">{{ rol.total_usuarios }}</td>
+            <td>
+              <div class="d-flex flex-wrap gap-1">
+                {% for et in rol.permisos_etiquetas %}
+                  <span class="badge text-bg-light border text-body">{{ et }}</span>
+                {% empty %}
+                  <span class="text-body-secondary small">Sin permisos</span>
+                {% endfor %}
+              </div>
+            </td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-outline-primary btn-sm"
+                 href="{% url 'estudio:rol_editar' rol.pk %}">
+                Editar
+              </a>
+              {% if not rol.es_predefinido and not rol.es_administrador and rol.total_usuarios == 0 %}
+                <form method="post"
+                      action="{% url 'estudio:rol_eliminar' rol.pk %}"
+                      class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-danger btn-sm">
+                    Eliminar
+                  </button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="5" class="text-center text-body-secondary py-4">
+              No hay roles definidos en el estudio.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock content %}

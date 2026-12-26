@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} — {{ estudio.nombre }}{% endblock title %}
+
+{% block content %}
+  {% include "users/estudio/_tabs.html" %}
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="h5 mb-0">{{ titulo }}</h2>
+    </div>
+    <div class="card-body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger" role="alert">
+            {% for error in form.non_field_errors %}
+              <div>{{ error }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.tipo.id_for_label }}">{{ form.tipo.label }}</label>
+            {{ form.tipo }}
+            {% for error in form.tipo.errors %}
+              <div class="text-danger small">{{ error }}</div>
+            {% endfor %}
+          </div>
+          {% if es_nuevo %}
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+              {{ form.username }}
+              {% for error in form.username.errors %}
+                <div class="text-danger small">{{ error }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+            {{ form.name }}
+            {% for error in form.name.errors %}
+              <div class="text-danger small">{{ error }}</div>
+            {% endfor %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+            {{ form.email }}
+            {% for error in form.email.errors %}
+              <div class="text-danger small">{{ error }}</div>
+            {% endfor %}
+          </div>
+          <div class="col-md-6" id="grupo-rol-usuario">
+            <label class="form-label" for="{{ form.rol.id_for_label }}">{{ form.rol.label }}</label>
+            {{ form.rol }}
+            {% for error in form.rol.errors %}
+              <div class="text-danger small">{{ error }}</div>
+            {% endfor %}
+          </div>
+          <div class="col-md-6" id="grupo-contacto-cliente">
+            <label class="form-label" for="{{ form.contacto.id_for_label }}">{{ form.contacto.label }}</label>
+            {{ form.contacto }}
+            {% if form.contacto.help_text %}
+              <div class="form-text">{{ form.contacto.help_text }}</div>
+            {% endif %}
+            {% for error in form.contacto.errors %}
+              <div class="text-danger small">{{ error }}</div>
+            {% endfor %}
+          </div>
+          <div class="col-md-6" id="grupo-expiracion-cliente">
+            {% if es_nuevo %}
+              <label class="form-label" for="{{ form.duracion_horas.id_for_label }}">{{ form.duracion_horas.label }}</label>
+              {{ form.duracion_horas }}
+              {% if form.duracion_horas.help_text %}
+                <div class="form-text">{{ form.duracion_horas.help_text }}</div>
+              {% endif %}
+              {% for error in form.duracion_horas.errors %}
+                <div class="text-danger small">{{ error }}</div>
+              {% endfor %}
+            {% else %}
+              <label class="form-label" for="{{ form.expira_en.id_for_label }}">{{ form.expira_en.label }}</label>
+              {{ form.expira_en }}
+              {% if form.expira_en.help_text %}
+                <div class="form-text">{{ form.expira_en.help_text }}</div>
+              {% endif %}
+              {% for error in form.expira_en.errors %}
+                <div class="text-danger small">{{ error }}</div>
+              {% endfor %}
+            {% endif %}
+          </div>
+          {% if es_nuevo %}
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+              {{ form.password }}
+              {% if form.password.help_text %}
+                <div class="form-text">{{ form.password.help_text }}</div>
+              {% endif %}
+              {% for error in form.password.errors %}
+                <div class="text-danger small">{{ error }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+
+        <div id="bloque-ajustes-permisos">
+        <hr class="my-4" />
+        <h3 class="h6 mb-2">Ajustes puntuales de permisos</h3>
+        <p class="text-body-secondary small mb-3">
+          Podés otorgar permisos adicionales o denegar permisos específicos sobre lo que ya define el rol asignado.
+        </p>
+
+        <div class="row g-4">
+          <div class="col-lg-6">
+            <div class="card border">
+              <div class="card-header py-2">
+                <strong class="small text-success">Permisos adicionales (+)</strong>
+              </div>
+              <div class="card-body py-3">
+                {% with seleccionados=form.permisos_extra.value %}
+                  {% for modulo, items in modulos_permisos %}
+                    <div class="mb-3">
+                      <div class="small fw-semibold text-body-secondary text-uppercase mb-1">{{ modulo }}</div>
+                      {% for codigo, etiqueta in items %}
+                        <div class="form-check">
+                          <input class="form-check-input"
+                                 type="checkbox"
+                                 name="permisos_extra"
+                                 value="{{ codigo }}"
+                                 id="extra-{{ codigo }}"
+                                 {% if seleccionados and codigo in seleccionados %}checked{% endif %} />
+                          <label class="form-check-label" for="extra-{{ codigo }}">{{ etiqueta }}</label>
+                        </div>
+                      {% endfor %}
+                    </div>
+                  {% endfor %}
+                {% endwith %}
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-6">
+            <div class="card border">
+              <div class="card-header py-2">
+                <strong class="small text-danger">Permisos denegados (−)</strong>
+              </div>
+              <div class="card-body py-3">
+                {% with seleccionados=form.permisos_denegados.value %}
+                  {% for modulo, items in modulos_permisos %}
+                    <div class="mb-3">
+                      <div class="small fw-semibold text-body-secondary text-uppercase mb-1">{{ modulo }}</div>
+                      {% for codigo, etiqueta in items %}
+                        <div class="form-check">
+                          <input class="form-check-input"
+                                 type="checkbox"
+                                 name="permisos_denegados"
+                                 value="{{ codigo }}"
+                                 id="denegado-{{ codigo }}"
+                                 {% if seleccionados and codigo in seleccionados %}checked{% endif %} />
+                          <label class="form-check-label" for="denegado-{{ codigo }}">{{ etiqueta }}</label>
+                        </div>
+                      {% endfor %}
+                    </div>
+                  {% endfor %}
+                {% endwith %}
+              </div>
+            </div>
+          </div>
+        </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <a class="btn btn-secondary" href="{{ cancelar }}">Cancelar</a>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock content %}
+
+{% block inline_javascript %}
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const tipo = document.getElementById("{{ form.tipo.id_for_label }}");
+      const grupoRol = document.getElementById("grupo-rol-usuario");
+      const grupoContacto = document.getElementById("grupo-contacto-cliente");
+      const grupoExpiracion = document.getElementById("grupo-expiracion-cliente");
+      const bloquePermisos = document.getElementById("bloque-ajustes-permisos");
+      const actualizar = () => {
+        if (!tipo) return;
+        const esCliente = tipo.value === "cliente";
+        if (grupoRol) grupoRol.classList.toggle("d-none", esCliente);
+        if (bloquePermisos) bloquePermisos.classList.toggle("d-none", esCliente);
+        if (grupoContacto) grupoContacto.classList.toggle("d-none", !esCliente);
+        if (grupoExpiracion) grupoExpiracion.classList.toggle("d-none", !esCliente);
+      };
+      if (tipo) {
+        tipo.addEventListener("change", actualizar);
+        actualizar();
+      }
+    });
+  </script>
+{% endblock inline_javascript %}

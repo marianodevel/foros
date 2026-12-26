@@ -19,6 +19,7 @@
     {% if mov.tasa %}<span class="badge badge-nord-aviso">{{ mov.tasa }}</span>{% endif %}
     {% if mov.fecha_publicacion %}<span>Publicado: {{ mov.fecha_publicacion|date:"d/m/Y H:i" }}</span>{% endif %}
   </div>
+  {% if not solo_lectura_cliente %}
   {% with documentos=mov.documentos.all %}
     <div class="mt-2">
       {% for doc in documentos %}
@@ -52,4 +53,5 @@
       {% endif %}
     </div>
   {% endwith %}
+  {% endif %}
 </div>

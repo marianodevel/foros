@@ -1,0 +1,48 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-0">Panel del sistema</h1>
+    <p class="text-body-secondary small mb-0">Administración global para superusuarios</p>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm"
+     href="{% url 'admin:index' %}">
+    <i class="bi bi-sliders me-1" aria-hidden="true"></i>Django Admin
+  </a>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+  <li class="nav-item">
+    <a class="nav-link {% if tab_activa == 'resumen' %}active{% endif %}"
+       {% if tab_activa == 'resumen' %}aria-current="page"{% endif %}
+       href="{% url 'sistema:resumen' %}">
+      <i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>Resumen
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if tab_activa == 'estudios' %}active{% endif %}"
+       {% if tab_activa == 'estudios' %}aria-current="page"{% endif %}
+       href="{% url 'sistema:estudios_lista' %}">
+      <i class="bi bi-buildings me-1" aria-hidden="true"></i>Estudios
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if tab_activa == 'usuarios' %}active{% endif %}"
+       {% if tab_activa == 'usuarios' %}aria-current="page"{% endif %}
+       href="{% url 'sistema:usuarios_lista' %}">
+      <i class="bi bi-people me-1" aria-hidden="true"></i>Usuarios
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if tab_activa == 'sistemas' %}active{% endif %}"
+       {% if tab_activa == 'sistemas' %}aria-current="page"{% endif %}
+       href="{% url 'sistema:sistemas_lista' %}">
+      <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Sistemas externos
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if tab_activa == 'roles_contacto' %}active{% endif %}"
+       {% if tab_activa == 'roles_contacto' %}aria-current="page"{% endif %}
+       href="{% url 'sistema:roles_contacto_lista' %}">
+      <i class="bi bi-tags me-1" aria-hidden="true"></i>Roles de contacto
+    </a>
+  </li>
+</ul>

@@ -29,6 +29,8 @@ urlpatterns = [
     path(settings.ADMIN_URL, admin.site.urls),
     # User management
     path("users/", include("foros.users.urls", namespace="users")),
+    path("estudio/", include("foros.users.urls_estudio", namespace="estudio")),
+    path("sistema/", include("foros.users.urls_sistema", namespace="sistema")),
     path("accounts/", include("allauth.urls")),
     # Your stuff: custom urls includes go here
     # ...

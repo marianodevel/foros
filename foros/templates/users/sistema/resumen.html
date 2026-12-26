@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Panel del sistema — foros{% endblock title %}
+
+{% block content %}
+  {% include "users/sistema/_tabs.html" %}
+
+  {% if clientes_expirados %}
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+      <span>
+        Hay <strong>{{ clientes_expirados }}</strong> cuenta{{ clientes_expirados|pluralize:"s" }} cliente expirada{{ clientes_expirados|pluralize:"s" }} pendiente{{ clientes_expirados|pluralize:"s" }} de purga.
+      </span>
+      <form method="post" action="{% url 'sistema:purgar_clientes' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'sistema:resumen' %}" />
+        <button type="submit" class="btn btn-warning btn-sm">Purgar ahora</button>
+      </form>
+    </div>
+  {% endif %}
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="text-body-secondary small text-uppercase">Estudios activos</div>
+          <div class="h3 mb-0 tabular-nums">{{ estudios_activos }} <span class="fs-6 text-body-secondary">/ {{ estudios_total }}</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="text-body-secondary small text-uppercase">Usuarios activos</div>
+          <div class="h3 mb-0 tabular-nums">{{ usuarios_activos }}</div>
+          <div class="small text-body-secondary">{{ miembros_activos }} miembros · {{ superusuarios_activos }} superusuarios</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="text-body-secondary small text-uppercase">Clientes temporales</div>
+          <div class="h3 mb-0 tabular-nums">{{ clientes_vigentes }}</div>
+          <div class="small text-body-secondary">{{ clientes_expirados }} expirados</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card h-100">
+        <div class="card-body">
+          <div class="text-body-secondary small text-uppercase">Dominio y catálogos</div>
+          <div class="h3 mb-0 tabular-nums">{{ total_causas }} <span class="fs-6 text-body-secondary">causas</span></div>
+          <div class="small text-body-secondary">{{ total_contactos }} contactos · {{ total_sistemas }} sistemas · {{ total_roles_contacto }} roles</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h2 class="h5 mb-0">Estudios</h2>
+      <div class="d-flex gap-2">
+        <a class="btn btn-primary btn-sm" href="{% url 'sistema:estudio_crear' %}">Nuevo estudio</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'sistema:estudios_lista' %}">Ver todos</a>
+      </div>
+    </div>
+    <div class="table-responsive border-0 rounded-0 shadow-none">
+      <table class="table table-hover align-middle">
+        <thead>
+          <tr>
+            <th>Estudio</th>
+            <th>Slug</th>
+            <th>Usuarios</th>
+            <th>Causas</th>
+            <th>Estado</th>
+            <th class="text-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for est in estudios %}
+            <tr>
+              <td class="fw-medium">
+                <a href="{% url 'sistema:estudio_detalle' est.pk %}" class="text-decoration-none">{{ est.nombre }}</a>
+              </td>
+              <td class="font-mono-data small">{{ est.slug }}</td>
+              <td class="tabular-nums">{{ est.usuarios_activos }} / {{ est.total_usuarios }}</td>
+              <td class="tabular-nums">{{ est.total_causas }}</td>
+              <td>
+                {% if est.activo %}
+                  <span class="badge text-bg-success">Activo</span>
+                {% else %}
+                  <span class="badge text-bg-secondary">Inactivo</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'sistema:estudio_detalle' est.pk %}">Ver</a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="text-center text-body-secondary py-4">No hay estudios registrados.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock content %}

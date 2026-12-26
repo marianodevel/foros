@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} — Panel del sistema{% endblock title %}
+
+{% block content %}
+  {% include "users/sistema/_tabs.html" %}
+
+  <div class="card">
+    <div class="card-header"><h2 class="h5 mb-0">{{ titulo }}</h2></div>
+    <div class="card-body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}</label>
+            {{ form.nombre }}
+            {% for error in form.nombre.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.tipo_contacto.id_for_label }}">{{ form.tipo_contacto.label }}</label>
+            {{ form.tipo_contacto }}
+            {% for error in form.tipo_contacto.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <a class="btn btn-secondary" href="{{ cancelar }}">Cancelar</a>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock content %}

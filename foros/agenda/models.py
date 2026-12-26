@@ -74,6 +74,12 @@ class Evento(Actividad):
 class Cita(Actividad):
     """Encuentro de la agenda que no depende de una causa."""
 
+    estudio = models.ForeignKey(
+        "users.Estudio",
+        on_delete=models.PROTECT,
+        related_name="citas",
+        verbose_name=_("estudio"),
+    )
     contacto = models.ForeignKey(
         "contactos.Contacto",
         null=True,
@@ -89,3 +95,13 @@ class Cita(Actividad):
     class Meta(Actividad.Meta):
         verbose_name = _("cita")
         verbose_name_plural = _("citas")
+
+    def save(self, *args, **kwargs) -> None:
+        if self.estudio_id is None:
+            if self.creado_por_id:
+                self.estudio_id = self.creado_por.estudio_id
+            else:
+                from foros.users.models import Estudio  # noqa: PLC0415
+
+                self.estudio = Estudio.obtener_por_defecto()
+        super().save(*args, **kwargs)

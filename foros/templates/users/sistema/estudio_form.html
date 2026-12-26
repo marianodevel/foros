@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} — Panel del sistema{% endblock title %}
+
+{% block content %}
+  {% include "users/sistema/_tabs.html" %}
+
+  <div class="card">
+    <div class="card-header"><h2 class="h5 mb-0">{{ titulo }}</h2></div>
+    <div class="card-body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger" role="alert">
+            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}</label>
+            {{ form.nombre }}
+            {% for error in form.nombre.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.slug.id_for_label }}">{{ form.slug.label }}</label>
+            {{ form.slug }}
+            {% if form.slug.help_text %}<div class="form-text">{{ form.slug.help_text }}</div>{% endif %}
+            {% for error in form.slug.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              {{ form.activo }}
+              <label class="form-check-label" for="{{ form.activo.id_for_label }}">{{ form.activo.label }}</label>
+            </div>
+            {% for error in form.activo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </div>
+        </div>
+
+        {% if es_nuevo %}
+          <hr class="my-4" />
+          <h3 class="h6 mb-2">Primer administrador (opcional)</h3>
+          <p class="text-body-secondary small mb-3">
+            Si completás el usuario, se creará automáticamente con rol <strong>Administrador</strong> en este estudio.
+          </p>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.admin_username.id_for_label }}">{{ form.admin_username.label }}</label>
+              {{ form.admin_username }}
+              {% for error in form.admin_username.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.admin_name.id_for_label }}">{{ form.admin_name.label }}</label>
+              {{ form.admin_name }}
+              {% for error in form.admin_name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.admin_email.id_for_label }}">{{ form.admin_email.label }}</label>
+              {{ form.admin_email }}
+              {% for error in form.admin_email.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="{{ form.admin_password.id_for_label }}">{{ form.admin_password.label }}</label>
+              {{ form.admin_password }}
+              {% if form.admin_password.help_text %}<div class="form-text">{{ form.admin_password.help_text }}</div>{% endif %}
+              {% for error in form.admin_password.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <a class="btn btn-secondary" href="{{ cancelar }}">Cancelar</a>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock content %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Estudios — Panel del sistema{% endblock title %}
+
+{% block content %}
+  {% include "users/sistema/_tabs.html" %}
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 mb-0">Estudios ({{ estudios|length }})</h2>
+    <a class="btn btn-primary btn-sm" href="{% url 'sistema:estudio_crear' %}">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo estudio
+    </a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Nombre</th>
+          <th>Slug</th>
+          <th>Usuarios</th>
+          <th>Roles</th>
+          <th>Causas</th>
+          <th>Estado</th>
+          <th class="text-end">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for est in estudios %}
+          <tr class="{% if not est.activo %}opacity-75{% endif %}">
+            <td class="fw-medium">
+              <a href="{% url 'sistema:estudio_detalle' est.pk %}" class="text-decoration-none">{{ est.nombre }}</a>
+            </td>
+            <td class="font-mono-data small">{{ est.slug }}</td>
+            <td class="tabular-nums">{{ est.usuarios_activos }} / {{ est.total_usuarios }}</td>
+            <td class="tabular-nums">{{ est.total_roles }}</td>
+            <td class="tabular-nums">{{ est.total_causas }}</td>
+            <td>
+              {% if est.activo %}
+                <span class="badge text-bg-success">Activo</span>
+              {% else %}
+                <span class="badge text-bg-secondary">Inactivo</span>
+              {% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-outline-primary btn-sm" href="{% url 'sistema:estudio_detalle' est.pk %}">Detalle</a>
+              <a class="btn btn-outline-secondary btn-sm" href="{% url 'sistema:estudio_editar' est.pk %}">Editar</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="text-center text-body-secondary py-4">No hay estudios registrados.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock content %}

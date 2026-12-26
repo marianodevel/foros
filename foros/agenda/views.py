@@ -16,7 +16,10 @@ from django.utils import timezone
 from foros.core.permisos import causas_visibles
 from foros.core.permisos import citas_visibles
 from foros.core.permisos import eventos_visibles
+from foros.core.permisos import exigir_permiso
+from foros.core.permisos import requiere_permiso
 from foros.core.services_tablero import sincronizar_celdas_desde_evento
+from foros.users.permisos_catalogo import PermisoEstudio
 
 from .calendario import construir_dia
 from .calendario import construir_mes
@@ -60,7 +63,7 @@ def _agrupar_por_dia(actividades):
     return grupos
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.AGENDA_VER.value)
 def agenda_lista(request):
     rango = request.GET.get("rango", "pendientes").strip() or "pendientes"
     tipo = request.GET.get("tipo", "todos").strip() or "todos"
@@ -137,7 +140,7 @@ def agenda_lista(request):
     return render(request, "agenda/lista.html", contexto)
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.AGENDA_VER.value)
 def agenda_dia(request):
     """Fragmento con las actividades del día para el widget del dashboard."""
     fecha = parsear_fecha(request.GET.get("fecha")) or timezone.localdate()
@@ -148,7 +151,7 @@ def agenda_dia(request):
     )
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.AGENDA_VER.value)
 def evento_detalle(request, pk: int):
     evento = get_object_or_404(
         eventos_visibles(request.user).select_related("causa"),
@@ -159,6 +162,12 @@ def evento_detalle(request, pk: int):
 
 @login_required
 def evento_formulario(request, pk: int | None = None):
+    permiso_req = (
+        PermisoEstudio.AGENDA_EDITAR.value
+        if pk
+        else PermisoEstudio.AGENDA_CREAR.value
+    )
+    exigir_permiso(request.user, permiso_req)
     evento = get_object_or_404(eventos_visibles(request.user), pk=pk) if pk else None
     initial = {}
     if evento is None:
@@ -169,7 +178,12 @@ def evento_formulario(request, pk: int | None = None):
         ):
             initial["causa"] = int(causa_id)
 
-    form = EventoForm(request.POST or None, instance=evento, initial=initial)
+    form = EventoForm(
+        request.POST or None,
+        instance=evento,
+        initial=initial,
+        usuario=request.user,
+    )
     if request.method == "POST" and form.is_valid():
         evento = form.save(commit=False)
         evento.actualizado_por = request.user
@@ -190,7 +204,7 @@ def evento_formulario(request, pk: int | None = None):
     return render(request, "agenda/formulario.html", contexto)
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.AGENDA_ELIMINAR.value)
 def evento_eliminar(request, pk: int):
     evento = get_object_or_404(eventos_visibles(request.user), pk=pk)
     if request.method == "POST":
@@ -208,7 +222,7 @@ def evento_eliminar(request, pk: int):
     )
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.AGENDA_VER.value)
 def cita_detalle(request, pk: int):
     cita = get_object_or_404(
         citas_visibles(request.user).select_related("contacto"),
@@ -219,13 +233,20 @@ def cita_detalle(request, pk: int):
 
 @login_required
 def cita_formulario(request, pk: int | None = None):
+    permiso_req = (
+        PermisoEstudio.AGENDA_EDITAR.value
+        if pk
+        else PermisoEstudio.AGENDA_CREAR.value
+    )
+    exigir_permiso(request.user, permiso_req)
     cita = get_object_or_404(citas_visibles(request.user), pk=pk) if pk else None
-    form = CitaForm(request.POST or None, instance=cita)
+    form = CitaForm(request.POST or None, instance=cita, usuario=request.user)
     if request.method == "POST" and form.is_valid():
         cita = form.save(commit=False)
         cita.actualizado_por = request.user
         if cita.pk is None:
             cita.creado_por = request.user
+            cita.estudio = request.user.estudio
         cita.save()
         messages.success(request, "Cita guardada.")
         return redirect("agenda:cita_detalle", pk=cita.pk)
@@ -240,7 +261,7 @@ def cita_formulario(request, pk: int | None = None):
     return render(request, "agenda/formulario.html", contexto)
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.AGENDA_ELIMINAR.value)
 def cita_eliminar(request, pk: int):
     cita = get_object_or_404(citas_visibles(request.user), pk=pk)
     if request.method == "POST":
@@ -258,7 +279,7 @@ def cita_eliminar(request, pk: int):
     )
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.AGENDA_VER.value)
 def calendario(request):
     anio, mes = mes_desde(request.GET.get("mes"))
     return render(

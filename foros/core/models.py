@@ -115,6 +115,12 @@ class RolContacto(models.Model):
 class Causa(RegistroAuditado):
     """Causa judicial o administrativa, con o sin sistema externo."""
 
+    estudio = models.ForeignKey(
+        "users.Estudio",
+        on_delete=models.PROTECT,
+        related_name="causas",
+        verbose_name=_("estudio"),
+    )
     tipo = models.CharField(
         _("tipo"),
         max_length=20,
@@ -182,7 +188,7 @@ class Causa(RegistroAuditado):
         ordering = ["-actualizado"]
         constraints = [
             models.UniqueConstraint(
-                fields=["sistema", "referencia_externa"],
+                fields=["estudio", "sistema", "referencia_externa"],
                 condition=models.Q(sistema__isnull=False),
                 name="causa_unica_por_sistema",
             ),
@@ -190,6 +196,16 @@ class Causa(RegistroAuditado):
 
     def __str__(self) -> str:
         return f"{self.numero} - {self.caratula}" if self.caratula else self.numero
+
+    def save(self, *args, **kwargs) -> None:
+        if self.estudio_id is None:
+            if self.creado_por_id:
+                self.estudio_id = self.creado_por.estudio_id
+            else:
+                from foros.users.models import Estudio  # noqa: PLC0415
+
+                self.estudio = Estudio.obtener_por_defecto()
+        super().save(*args, **kwargs)
 
 
 class CausaUsuario(models.Model):
@@ -229,6 +245,24 @@ class CausaContacto(models.Model):
         RolContacto,
         on_delete=models.PROTECT,
         related_name="vinculos",
+    )
+    autorizado_portal = models.BooleanField(
+        _("autorizado para ver la causa"),
+        default=False,
+        db_index=True,
+    )
+    autorizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name=_("autorizado por"),
+    )
+    autorizado_en = models.DateTimeField(
+        _("autorizado el"),
+        null=True,
+        blank=True,
     )
 
     class Meta:

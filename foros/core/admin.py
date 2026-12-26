@@ -32,6 +32,7 @@ class CausaContactoInline(admin.TabularInline):
     model = CausaContacto
     extra = 0
     autocomplete_fields = ["contacto", "rol"]
+    fields = ["contacto", "rol", "autorizado_portal"]
 
 
 @admin.register(Causa)

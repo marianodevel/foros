@@ -15,6 +15,7 @@ from django.contrib.auth import get_user_model
 from foros.contactos.constants import TipoContacto
 from foros.contactos.models import Contacto
 from foros.contactos.models import Secretaria
+from foros.users.models import Estudio
 
 from .constants import TipoCausa
 from .models import Causa
@@ -36,7 +37,7 @@ def sistema_siped() -> SistemaExterno:
     return sistema
 
 
-def _juzgado(nombre: str | None) -> Contacto | None:
+def _juzgado(nombre: str | None, *, estudio: Estudio) -> Contacto | None:
     """Devuelve el juzgado tal como lo nombra SIPED, sin normalizar.
 
     El origen tiene errores de nomenclatura: el mismo juzgado puede volver con
@@ -51,6 +52,7 @@ def _juzgado(nombre: str | None) -> Contacto | None:
     if not nombre or not nombre.strip():
         return None
     contacto, _ = Contacto.objects.get_or_create(
+        estudio=estudio,
         tipo=TipoContacto.JUZGADO,
         nombre=nombre.strip(),
     )
@@ -72,12 +74,28 @@ def espejar_expediente(
     *,
     sistema: SistemaExterno | None = None,
     usuarios_ids: list[int] | None = None,
+    estudio: Estudio | None = None,
 ) -> Causa:
     sistema = sistema or sistema_siped()
-    juzgado = _juzgado(expediente.dependencia)
+    cuentas = list(
+        CuentaExterna.objects.filter(
+            sistema=sistema,
+            identificador=expediente.usuario_asignado,
+            activo=True,
+        )
+        .select_related("usuario__estudio")
+        .order_by("pk"),
+    )
+    if estudio is None:
+        estudio = (
+            cuentas[0].usuario.estudio if cuentas else Estudio.obtener_por_defecto()
+        )
+
+    juzgado = _juzgado(expediente.dependencia, estudio=estudio)
     secretaria = _secretaria(juzgado, expediente.secretaria)
 
     causa, _ = Causa.objects.update_or_create(
+        estudio=estudio,
         sistema=sistema,
         referencia_externa=str(expediente.pk),
         defaults={
@@ -92,15 +110,11 @@ def espejar_expediente(
     )
 
     if usuarios_ids is None:
-        usuarios_ids = list(
-            get_user_model()
-            .objects.filter(
-                cuentas_externas__sistema=sistema,
-                cuentas_externas__identificador=expediente.usuario_asignado,
-                cuentas_externas__activo=True,
-            )
-            .values_list("pk", flat=True),
-        )
+        usuarios_ids = [
+            cuenta.usuario_id
+            for cuenta in cuentas
+            if cuenta.usuario.estudio_id == estudio.pk
+        ]
 
     if usuarios_ids:
         CausaUsuario.objects.bulk_create(
@@ -123,9 +137,11 @@ def espejar_expedientes_de_cuenta(cuenta: CuentaExterna) -> int:
     from foros.siped.models import Expediente  # noqa: PLC0415
 
     sistema = cuenta.sistema
+    estudio = cuenta.usuario.estudio
     usuarios_ids = list(
         get_user_model()
         .objects.filter(
+            estudio=estudio,
             cuentas_externas__sistema=sistema,
             cuentas_externas__identificador=cuenta.identificador,
             cuentas_externas__activo=True,
@@ -138,6 +154,11 @@ def espejar_expedientes_de_cuenta(cuenta: CuentaExterna) -> int:
     )
     total = 0
     for expediente in expedientes.iterator():
-        espejar_expediente(expediente, sistema=sistema, usuarios_ids=usuarios_ids)
+        espejar_expediente(
+            expediente,
+            sistema=sistema,
+            usuarios_ids=usuarios_ids,
+            estudio=estudio,
+        )
         total += 1
     return total

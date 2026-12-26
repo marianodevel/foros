@@ -19,6 +19,9 @@ from foros.core.models import Causa
 from foros.core.models import CausaContacto
 from foros.core.permisos import causas_visibles
 from foros.core.permisos import contactos_visibles
+from foros.core.permisos import exigir_permiso
+from foros.core.permisos import requiere_permiso
+from foros.users.permisos_catalogo import PermisoEstudio
 
 from .constants import TipoContacto
 from .forms import ContactoForm
@@ -35,7 +38,7 @@ if TYPE_CHECKING:
 POR_PAGINA = 20
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.CONTACTOS_VER.value)
 def lista(request):
     contactos = (
         contactos_visibles(request.user)
@@ -67,7 +70,7 @@ def lista(request):
     return render(request, "contactos/lista.html", contexto)
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.CONTACTOS_VER.value)
 def detalle(request, pk: int):
     contacto = get_object_or_404(
         contactos_visibles(request.user).prefetch_related(
@@ -144,11 +147,12 @@ def _tipo_formulario(request, contacto: Contacto | None) -> str:
     return tipo if tipo in TipoContacto.values else TipoContacto.CLIENTE
 
 
-def _empleadoras_sugeridas(tipo: str):
+def _empleadoras_sugeridas(tipo: str, usuario):
     if tipo != TipoContacto.CLIENTE:
         return []
     return (
-        Contacto.objects.filter(tipo=TipoContacto.TERCERO)
+        contactos_visibles(usuario)
+        .filter(tipo=TipoContacto.TERCERO)
         .order_by("nombre")
         .values_list("nombre", flat=True)
     )
@@ -182,6 +186,7 @@ def _guardar_contacto(
     contacto.actualizado_por = request.user
     if contacto.pk is None:
         contacto.creado_por = request.user
+        contacto.estudio = request.user.estudio
     contacto.save()
     if completo.detalle_form is not None:
         detalle = completo.detalle_form.save(commit=False)
@@ -210,7 +215,15 @@ def _destino_contacto(contacto: Contacto | None, causa: Causa | None) -> str:
 
 @login_required
 def formulario(request, pk: int | None = None):
-    contacto = get_object_or_404(Contacto, pk=pk) if pk else None
+    permiso_req = (
+        PermisoEstudio.CONTACTOS_EDITAR.value
+        if pk
+        else PermisoEstudio.CONTACTOS_CREAR.value
+    )
+    exigir_permiso(request.user, permiso_req)
+    contacto = (
+        get_object_or_404(contactos_visibles(request.user), pk=pk) if pk else None
+    )
     causa = _causa_de_contexto(request)
     modal = request.GET.get("modal") == "1"
     tipo = _tipo_formulario(request, contacto)
@@ -254,7 +267,7 @@ def formulario(request, pk: int | None = None):
         "modal": modal,
         "accion": request.get_full_path(),
         "tipo": tipo,
-        "empleadoras": _empleadoras_sugeridas(tipo),
+        "empleadoras": _empleadoras_sugeridas(tipo, request.user),
         "titulo": "Editar contacto" if contacto else "Nuevo contacto",
         "cancelar": _destino_contacto(contacto, causa),
     }
@@ -263,9 +276,9 @@ def formulario(request, pk: int | None = None):
     return render(request, "contactos/formulario.html", contexto)
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.CONTACTOS_ELIMINAR.value)
 def eliminar(request, pk: int):
-    contacto = get_object_or_404(Contacto, pk=pk)
+    contacto = get_object_or_404(contactos_visibles(request.user), pk=pk)
     if request.method == "POST":
         contacto.delete()
         messages.success(request, "Contacto eliminado.")
@@ -280,10 +293,10 @@ def eliminar(request, pk: int):
     )
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.CONTACTOS_EDITAR.value)
 @require_POST
 def cambiar_estado(request, pk: int):
-    contacto = get_object_or_404(Contacto, pk=pk)
+    contacto = get_object_or_404(contactos_visibles(request.user), pk=pk)
     if contacto.es_institucional:
         raise Http404
     contacto.activo = not contacto.activo

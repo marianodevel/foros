@@ -15,6 +15,7 @@ from foros.core.permisos import causas_visibles
 from foros.core.permisos import contactos_visibles
 from foros.core.permisos import mis_causas
 from foros.core.permisos import puede_administrar_usuarios
+from foros.users.permisos_catalogo import ROL_ADMINISTRADOR
 from foros.users.tests.factories import UserFactory
 
 if TYPE_CHECKING:
@@ -50,7 +51,12 @@ def test_el_estudio_comparte_los_contactos(user) -> None:
     assert not contactos_visibles(AnonymousUser()).exists()
 
 
-def test_solo_superusuarios_administran_usuarios(user) -> None:
+def test_solo_superusuarios_o_admins_de_estudio_administran_usuarios(user) -> None:
     assert not puede_administrar_usuarios(user)
     assert not puede_administrar_usuarios(AnonymousUser())
     assert puede_administrar_usuarios(cast("User", UserFactory(is_superuser=True)))
+    admin_estudio = UserFactory(
+        estudio=user.estudio,
+        rol=user.estudio.roles.get(nombre=ROL_ADMINISTRADOR),
+    )
+    assert puede_administrar_usuarios(cast("User", admin_estudio))

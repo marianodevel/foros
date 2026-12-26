@@ -17,6 +17,13 @@ class AccountAdapter(DefaultAccountAdapter):
     def is_open_for_signup(self, request: HttpRequest) -> bool:
         return getattr(settings, "ACCOUNT_ALLOW_REGISTRATION", True)
 
+    def authenticate(self, request: HttpRequest, **credentials: typing.Any):
+        user = super().authenticate(request, **credentials)
+        if user is not None and getattr(user, "esta_expirado", False):
+            user.delete()
+            return None
+        return user
+
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):
     def is_open_for_signup(

@@ -30,16 +30,22 @@
       <h1 class="h3 mb-0">{{ causa.caratula|default:"Sin carátula" }}</h1>
     </div>
     <div class="d-flex flex-wrap gap-2">
-      <a class="btn btn-outline-primary btn-sm"
-         href="{% url 'core:tablero_causas' %}?causa={{ causa.pk }}">
-        <i class="bi bi-kanban me-1" aria-hidden="true"></i>Ver en tablero
-      </a>
-      <a class="btn btn-outline-secondary btn-sm" href="{% url 'core:causa_editar' causa.pk %}">
-        <i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar
-      </a>
-      <a class="btn btn-outline-danger btn-sm" href="{% url 'core:causa_eliminar' causa.pk %}">
-        <i class="bi bi-trash me-1" aria-hidden="true"></i>Eliminar
-      </a>
+      {% if "tablero.ver" in permisos_usuario %}
+        <a class="btn btn-outline-primary btn-sm"
+           href="{% url 'core:tablero_causas' %}?causa={{ causa.pk }}">
+          <i class="bi bi-kanban me-1" aria-hidden="true"></i>Ver en tablero
+        </a>
+      {% endif %}
+      {% if "causas.editar" in permisos_usuario %}
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'core:causa_editar' causa.pk %}">
+          <i class="bi bi-pencil me-1" aria-hidden="true"></i>Editar
+        </a>
+      {% endif %}
+      {% if "causas.eliminar" in permisos_usuario %}
+        <a class="btn btn-outline-danger btn-sm" href="{% url 'core:causa_eliminar' causa.pk %}">
+          <i class="bi bi-trash me-1" aria-hidden="true"></i>Eliminar
+        </a>
+      {% endif %}
     </div>
   </div>
 
@@ -51,9 +57,13 @@
           <div class="causa-meta-label">Juzgado</div>
           <div class="causa-meta-value">
             {% if causa.juzgado %}
-              <a href="{% url 'contactos:detalle' causa.juzgado.pk %}" class="text-decoration-none">
+              {% if es_cliente %}
                 {{ causa.juzgado.nombre }}
-              </a>
+              {% else %}
+                <a href="{% url 'contactos:detalle' causa.juzgado.pk %}" class="text-decoration-none">
+                  {{ causa.juzgado.nombre }}
+                </a>
+              {% endif %}
             {% else %}
               —
             {% endif %}
@@ -67,25 +77,31 @@
           <div class="causa-meta-label">Organismo</div>
           <div class="causa-meta-value">
             {% if causa.organismo %}
-              <a href="{% url 'contactos:detalle' causa.organismo.pk %}" class="text-decoration-none">
+              {% if es_cliente %}
                 {{ causa.organismo.nombre }}
-              </a>
+              {% else %}
+                <a href="{% url 'contactos:detalle' causa.organismo.pk %}" class="text-decoration-none">
+                  {{ causa.organismo.nombre }}
+                </a>
+              {% endif %}
             {% else %}
               —
             {% endif %}
           </div>
         </div>
-        <div class="col-md-4 col-sm-6">
-          <div class="causa-meta-label">Sistema externo</div>
-          <div class="causa-meta-value">
-            {% if causa.sistema %}
-              {{ causa.sistema }}
-              <span class="text-muted small font-mono-data">(ref. {{ causa.referencia_externa }})</span>
-            {% else %}
-              —
-            {% endif %}
+        {% if not es_cliente %}
+          <div class="col-md-4 col-sm-6">
+            <div class="causa-meta-label">Sistema externo</div>
+            <div class="causa-meta-value">
+              {% if causa.sistema %}
+                {{ causa.sistema }}
+                <span class="text-muted small font-mono-data">(ref. {{ causa.referencia_externa }})</span>
+              {% else %}
+                —
+              {% endif %}
+            </div>
           </div>
-        </div>
+        {% endif %}
         <div class="col-md-4 col-sm-6">
           <div class="causa-meta-label">Último movimiento</div>
           <div class="causa-meta-value font-mono-data">
@@ -96,19 +112,21 @@
             {% endif %}
           </div>
         </div>
-        <div class="col-md-4 col-sm-6">
-          <div class="causa-meta-label">Responsables</div>
-          <div class="causa-meta-value">
-            {% for asignacion in usuarios %}
-              {{ asignacion.usuario }}{% if not forloop.last %}, {% endif %}
-            {% empty %}
-              —
-            {% endfor %}
+        {% if not es_cliente %}
+          <div class="col-md-4 col-sm-6">
+            <div class="causa-meta-label">Responsables</div>
+            <div class="causa-meta-value">
+              {% for asignacion in usuarios %}
+                {{ asignacion.usuario }}{% if not forloop.last %}, {% endif %}
+              {% empty %}
+                —
+              {% endfor %}
+            </div>
           </div>
-        </div>
+        {% endif %}
       </div>
 
-      {% if causa.notas %}
+      {% if causa.notas and not es_cliente %}
         <hr class="my-3" />
         <div class="causa-meta-label">Notas</div>
         <p class="mb-0 small">{{ causa.notas|linebreaksbr }}</p>
@@ -146,40 +164,42 @@
         <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ eventos|length }}</span>
       </button>
     </li>
-    <li class="nav-item" role="presentation">
-      <button class="nav-link"
-              id="tab-btn-pendientes"
-              data-bs-toggle="tab"
-              data-bs-target="#tab-pendientes"
-              data-tab-hash="pendientes"
-              type="button"
-              role="tab"
-              aria-controls="tab-pendientes"
-              aria-selected="false">
-        <i class="bi bi-kanban me-1" aria-hidden="true"></i>Pendientes
-        {% if pendientes_activos_count %}
-          <span class="badge rounded-pill badge-pendientes-nord ms-1 tabular-nums"
-                title="{{ pendientes_activos_count }} pendiente{{ pendientes_activos_count|pluralize:'s' }} activo{{ pendientes_activos_count|pluralize:'s' }} ({{ pendientes|length }} en total)"
-                aria-label="{{ pendientes_activos_count }} pendiente{{ pendientes_activos_count|pluralize:'s' }} activo{{ pendientes_activos_count|pluralize:'s' }}">{{ pendientes_activos_count }}</span>
-        {% else %}
-          <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ pendientes|length }}</span>
-        {% endif %}
-      </button>
-    </li>
-    <li class="nav-item" role="presentation">
-      <button class="nav-link"
-              id="tab-btn-contactos"
-              data-bs-toggle="tab"
-              data-bs-target="#tab-contactos"
-              data-tab-hash="contactos"
-              type="button"
-              role="tab"
-              aria-controls="tab-contactos"
-              aria-selected="false">
-        <i class="bi bi-people me-1" aria-hidden="true"></i>Contactos
-        <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ vinculos|length }}</span>
-      </button>
-    </li>
+    {% if not es_cliente %}
+      <li class="nav-item" role="presentation">
+        <button class="nav-link"
+                id="tab-btn-pendientes"
+                data-bs-toggle="tab"
+                data-bs-target="#tab-pendientes"
+                data-tab-hash="pendientes"
+                type="button"
+                role="tab"
+                aria-controls="tab-pendientes"
+                aria-selected="false">
+          <i class="bi bi-kanban me-1" aria-hidden="true"></i>Pendientes
+          {% if pendientes_activos_count %}
+            <span class="badge rounded-pill badge-pendientes-nord ms-1 tabular-nums"
+                  title="{{ pendientes_activos_count }} pendiente{{ pendientes_activos_count|pluralize:'s' }} activo{{ pendientes_activos_count|pluralize:'s' }} ({{ pendientes|length }} en total)"
+                  aria-label="{{ pendientes_activos_count }} pendiente{{ pendientes_activos_count|pluralize:'s' }} activo{{ pendientes_activos_count|pluralize:'s' }}">{{ pendientes_activos_count }}</span>
+          {% else %}
+            <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ pendientes|length }}</span>
+          {% endif %}
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link"
+                id="tab-btn-contactos"
+                data-bs-toggle="tab"
+                data-bs-target="#tab-contactos"
+                data-tab-hash="contactos"
+                type="button"
+                role="tab"
+                aria-controls="tab-contactos"
+                aria-selected="false">
+          <i class="bi bi-people me-1" aria-hidden="true"></i>Contactos
+          <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ vinculos|length }}</span>
+        </button>
+      </li>
+    {% endif %}
   </ul>
 
   <!-- Contenido de las pestañas -->
@@ -203,7 +223,7 @@
                      aria-label="Filtrar movimientos" />
             </div>
           {% endif %}
-          {% if expediente_siped and expediente_siped.link_detalle %}
+          {% if expediente_siped and expediente_siped.link_detalle and not es_cliente %}
             <a href="{{ expediente_siped.link_detalle }}"
                class="btn btn-outline-secondary btn-sm"
                target="_blank"
@@ -228,7 +248,7 @@
           {% for mov in movimientos %}
             <div class="movimiento-item"
                  data-search="{{ mov.tipo|default:''|lower }} {{ mov.descripcion|default:''|lower }} {{ mov.codigo_escrito|default:''|lower }} {{ mov.estado|default:''|lower }}">
-              {% include "siped/components/_movimiento.html" with mov=mov expediente=expediente_siped %}
+              {% include "siped/components/_movimiento.html" with mov=mov expediente=expediente_siped solo_lectura_cliente=es_cliente %}
             </div>
           {% endfor %}
         </div>
@@ -246,10 +266,12 @@
          tabindex="0">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 class="h5 mb-0">Eventos</h2>
-        <a class="btn btn-primary btn-sm"
-           href="{% url 'agenda:evento_crear' %}?causa={{ causa.pk }}">
-          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo evento
-        </a>
+        {% if "agenda.crear" in permisos_usuario and not es_cliente %}
+          <a class="btn btn-primary btn-sm"
+             href="{% url 'agenda:evento_crear' %}?causa={{ causa.pk }}">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Nuevo evento
+          </a>
+        {% endif %}
       </div>
       <div class="table-responsive">
         <table class="table align-middle">
@@ -271,7 +293,13 @@
                     {{ evento.inicio|date:"d/m/Y H:i" }}
                   {% endif %}
                 </td>
-                <td><a href="{% url 'agenda:evento_detalle' evento.pk %}">{{ evento.titulo }}</a></td>
+                <td>
+                  {% if es_cliente %}
+                    {{ evento.titulo }}
+                  {% else %}
+                    <a href="{% url 'agenda:evento_detalle' evento.pk %}">{{ evento.titulo }}</a>
+                  {% endif %}
+                </td>
                 <td>{{ evento.get_tipo_display }}</td>
                 <td>{{ evento.get_estado_display }}</td>
               </tr>
@@ -285,6 +313,7 @@
       </div>
     </div>
 
+    {% if not es_cliente %}
     <!-- Pestaña 3: Pendientes del Tablero -->
     <div class="tab-pane fade"
          id="tab-pendientes"
@@ -352,6 +381,7 @@
                   <th scope="col">Contacto</th>
                   <th scope="col">Tipo</th>
                   <th scope="col">Rol</th>
+                  <th scope="col">Acceso portal</th>
                   <th scope="col" class="text-end">Acciones</th>
                 </tr>
               </thead>
@@ -361,7 +391,30 @@
                     <td><a href="{% url 'contactos:detalle' vinculo.contacto.pk %}">{{ vinculo.contacto.nombre }}</a></td>
                     <td>{{ vinculo.contacto.get_tipo_display }}</td>
                     <td>{{ vinculo.rol }}</td>
-                    <td class="text-end">
+                    <td>
+                      {% if vinculo.contacto.tipo == 'cliente' %}
+                        {% if vinculo.autorizado_portal %}
+                          <span class="badge text-bg-success">Autorizado</span>
+                        {% else %}
+                          <span class="badge text-bg-secondary">Sin acceso</span>
+                        {% endif %}
+                        {% if not vinculo.contacto.usuario_portal %}
+                          <span class="d-block small text-body-secondary">Sin usuario de portal</span>
+                        {% endif %}
+                      {% else %}
+                        <span class="text-body-secondary small">—</span>
+                      {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                      {% if vinculo.contacto.tipo == 'cliente' and puede_autorizar_clientes %}
+                        <button class="btn btn-sm {% if vinculo.autorizado_portal %}btn-outline-warning{% else %}btn-outline-success{% endif %}"
+                                type="button"
+                                hx-post="{% url 'core:causa_contacto_autorizar' causa.pk vinculo.pk %}"
+                                hx-target="#contactos-causa"
+                                hx-swap="outerHTML">
+                          {% if vinculo.autorizado_portal %}Revocar acceso{% else %}Autorizar acceso{% endif %}
+                        </button>
+                      {% endif %}
                       <button class="btn btn-sm btn-outline-secondary"
                               type="button"
                               hx-get="{% url 'contactos:editar' vinculo.contacto.pk %}?modal=1&causa={{ causa.pk }}"
@@ -379,7 +432,7 @@
                   </tr>
                 {% empty %}
                   <tr>
-                    <td colspan="4" class="text-muted text-center py-4">Sin contactos vinculados.</td>
+                    <td colspan="5" class="text-muted text-center py-4">Sin contactos vinculados.</td>
                   </tr>
                 {% endfor %}
               </tbody>
@@ -400,6 +453,7 @@
         </div>
       {% endpartialdef %}
     </div>
+    {% endif %}
   </div>
 {% endblock content %}
 

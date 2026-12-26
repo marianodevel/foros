@@ -49,14 +49,21 @@ class DatosClienteForm(FormularioBase):
         if not nombre:
             detalle.empleadora = None
         else:
+            filtro_estudio = (
+                {"estudio": self.usuario.estudio}
+                if self.usuario is not None
+                else {}
+            )
             detalle.empleadora = (
                 Contacto.objects.filter(
                     tipo=TipoContacto.TERCERO,
                     nombre__iexact=nombre,
+                    **filtro_estudio,
                 ).first()
                 or Contacto.objects.get_or_create(
                     tipo=TipoContacto.TERCERO,
                     nombre=nombre,
+                    **filtro_estudio,
                     defaults={
                         "creado_por": self.usuario,
                         "actualizado_por": self.usuario,

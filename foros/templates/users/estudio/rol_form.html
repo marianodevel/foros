@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} — {{ estudio.nombre }}{% endblock title %}
+
+{% block content %}
+  {% include "users/estudio/_tabs.html" %}
+
+  <div class="card">
+    <div class="card-header">
+      <h2 class="h5 mb-0">{{ titulo }}</h2>
+    </div>
+    <div class="card-body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger" role="alert">
+            {% for error in form.non_field_errors %}
+              <div>{{ error }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}</label>
+            {{ form.nombre }}
+            {% for error in form.nombre.errors %}
+              <div class="text-danger small">{{ error }}</div>
+            {% endfor %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="{{ form.descripcion.id_for_label }}">{{ form.descripcion.label }}</label>
+            {{ form.descripcion }}
+            {% for error in form.descripcion.errors %}
+              <div class="text-danger small">{{ error }}</div>
+            {% endfor %}
+          </div>
+        </div>
+
+        {% if rol and rol.es_administrador %}
+          <div class="alert alert-info small" role="status">
+            Este rol es de administrador: conserva obligatoriamente los permisos de administración de usuarios y roles.
+          </div>
+        {% endif %}
+
+        <h3 class="h6 mb-3">Permisos del rol</h3>
+        {% with seleccionados=form.permisos.value %}
+          <div class="row g-3">
+            {% for modulo, items in modulos_permisos %}
+              <div class="col-md-6 col-lg-4">
+                <div class="card border h-100">
+                  <div class="card-header py-2">
+                    <strong class="small text-uppercase text-body-secondary">{{ modulo }}</strong>
+                  </div>
+                  <div class="card-body py-2">
+                    {% for codigo, etiqueta in items %}
+                      <div class="form-check my-1">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               name="permisos"
+                               value="{{ codigo }}"
+                               id="permiso-{{ codigo }}"
+                               {% if seleccionados and codigo in seleccionados %}checked{% endif %} />
+                        <label class="form-check-label" for="permiso-{{ codigo }}">{{ etiqueta }}</label>
+                      </div>
+                    {% endfor %}
+                  </div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endwith %}
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <a class="btn btn-secondary" href="{{ cancelar }}">Cancelar</a>
+          <button type="submit" class="btn btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock content %}

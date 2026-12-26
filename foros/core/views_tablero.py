@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import F
 from django.db.models import Prefetch
@@ -18,12 +17,14 @@ from django.views.decorators.http import require_POST
 
 from foros.agenda.constants import EstadoActividad
 from foros.agenda.models import Evento
+from foros.users.permisos_catalogo import PermisoEstudio
 
 from .constants import ColorTablero
 from .forms import CeldaTableroForm
 from .models import Causa
 from .models import CeldaTablero
 from .permisos import causas_visibles
+from .permisos import requiere_permiso
 from .services_tablero import crear_evento_para_celda
 from .services_tablero import eliminar_celda_y_evento
 from .services_tablero import sincronizar_evento_desde_celda
@@ -43,7 +44,7 @@ def _causas_tablero_ordenadas(usuario):
     )
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.TABLERO_VER.value)
 def tablero_causas(request):
     """Muestra el tablero de causas con una columna por causa."""
     causas = list(_causas_tablero_ordenadas(request.user))
@@ -85,7 +86,7 @@ def _render_panel_oob(request, causa: Causa):
     )
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_celda_crear(request, causa_pk: int):
     """Crea una celda manual en el tablero y su evento asociado en agenda."""
@@ -111,7 +112,7 @@ def tablero_celda_crear(request, causa_pk: int):
     return redirect("core:tablero_causas")
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_celda_editar(request, pk: int):
     """Edita una celda del tablero (incluyendo cambio rápido de color)."""
@@ -152,7 +153,7 @@ def tablero_celda_editar(request, pk: int):
     return redirect("core:tablero_causas")
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_celda_eliminar(request, pk: int):
     """Elimina una celda del tablero y su evento vinculado en agenda."""
@@ -168,7 +169,7 @@ def tablero_celda_eliminar(request, pk: int):
     return redirect("core:tablero_causas")
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_importar_eventos(request, causa_pk: int):
     """Importa cualquier evento de agenda de la causa que aún no esté en el tablero."""
@@ -215,7 +216,7 @@ def tablero_importar_eventos(request, causa_pk: int):
     return redirect("core:tablero_causas")
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_reordenar_columna(request, causa_pk: int):
     """Mueve una columna (causa) a la izquierda o derecha."""
@@ -236,7 +237,7 @@ def tablero_reordenar_columna(request, causa_pk: int):
     return redirect("core:tablero_causas")
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_reordenar_celda(request, pk: int):
     """Mueve una celda arriba o abajo dentro de su columna."""
@@ -269,7 +270,7 @@ def tablero_reordenar_celda(request, pk: int):
     return redirect("core:tablero_causas")
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_toggle_inactiva(request, causa_pk: int):
     """Marca o desmarca una causa como inactiva (gris) en el tablero."""
@@ -295,7 +296,7 @@ def _leer_orden_y_causa(request) -> tuple[list[int], int | None]:
     return orden, causa_pk
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_reordenar_columnas_json(request):
     """Persiste el orden de columnas enviado por drag & drop."""
@@ -315,7 +316,7 @@ def tablero_reordenar_columnas_json(request):
     return JsonResponse({"ok": True})
 
 
-@login_required
+@requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_reordenar_celdas_json(request):
     """Persiste el orden de celdas dentro de una misma columna."""

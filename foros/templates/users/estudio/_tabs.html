@@ -1,0 +1,34 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-0">{{ estudio.nombre }}</h1>
+    <p class="text-body-secondary small mb-0">Administración de usuarios, roles y permisos del estudio</p>
+  </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+  {% if puede_administrar_usuarios %}
+    <li class="nav-item">
+      <a class="nav-link {% if tab_activa == 'usuarios' %}active{% endif %}"
+         {% if tab_activa == 'usuarios' %}aria-current="page"{% endif %}
+         href="{% url 'estudio:usuarios_lista' %}">
+        <i class="bi bi-people me-1" aria-hidden="true"></i>Usuarios
+      </a>
+    </li>
+  {% endif %}
+  {% if puede_administrar_roles %}
+    <li class="nav-item">
+      <a class="nav-link {% if tab_activa == 'roles' %}active{% endif %}"
+         {% if tab_activa == 'roles' %}aria-current="page"{% endif %}
+         href="{% url 'estudio:roles_lista' %}">
+        <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Roles y permisos
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if tab_activa == 'roles_contacto' %}active{% endif %}"
+         {% if tab_activa == 'roles_contacto' %}aria-current="page"{% endif %}
+         href="{% url 'estudio:roles_contacto_lista' %}">
+        <i class="bi bi-tags me-1" aria-hidden="true"></i>Roles de contacto
+      </a>
+    </li>
+  {% endif %}
+</ul>

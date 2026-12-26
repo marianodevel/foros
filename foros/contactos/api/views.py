@@ -3,9 +3,11 @@ from __future__ import annotations
 from drf_spectacular.utils import OpenApiParameter
 from drf_spectacular.utils import extend_schema
 from drf_spectacular.utils import extend_schema_view
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.viewsets import ModelViewSet
 
 from foros.contactos.constants import TipoContacto
+from foros.core.permisos import PermisoModuloEstudio
 from foros.core.permisos import contactos_visibles
 
 from .serializers import ContactoSerializer
@@ -21,6 +23,8 @@ from .serializers import ContactoSerializer
 )
 class ContactoViewSet(ModelViewSet):
     serializer_class = ContactoSerializer
+    permission_classes = [IsAuthenticated, PermisoModuloEstudio]
+    modulo_permiso = "contactos"
 
     def get_queryset(self):
         contactos = contactos_visibles(self.request.user)
@@ -34,6 +38,7 @@ class ContactoViewSet(ModelViewSet):
 
     def perform_create(self, serializer) -> None:
         serializer.save(
+            estudio=self.request.user.estudio,
             creado_por=self.request.user,
             actualizado_por=self.request.user,
         )

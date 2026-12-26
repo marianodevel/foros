@@ -20,6 +20,11 @@ urlpatterns = [
         views.causa_contacto_quitar,
         name="causa_contacto_quitar",
     ),
+    path(
+        "causas/<int:pk>/contactos/<int:vinculo_pk>/autorizar/",
+        views.causa_contacto_autorizar,
+        name="causa_contacto_autorizar",
+    ),
     path("cuentas/", views.cuentas, name="cuentas"),
     path(
         "cuentas/<int:pk>/eliminar/",

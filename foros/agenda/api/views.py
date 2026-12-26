@@ -3,11 +3,14 @@ from __future__ import annotations
 from drf_spectacular.utils import OpenApiParameter
 from drf_spectacular.utils import extend_schema
 from drf_spectacular.utils import extend_schema_view
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.viewsets import ModelViewSet
 
 from foros.agenda.constants import EstadoActividad
 from foros.agenda.constants import TipoEvento
 from foros.agenda.fechas import parsear_fecha
+from foros.core.permisos import PermisoModuloEstudio
 from foros.core.permisos import citas_visibles
 from foros.core.permisos import eventos_visibles
 from foros.core.services_tablero import sincronizar_celdas_desde_evento
@@ -48,6 +51,13 @@ def _filtrar_comun(queryset, params):
 )
 class EventoViewSet(ModelViewSet):
     serializer_class = EventoSerializer
+    permission_classes = [IsAuthenticated, PermisoModuloEstudio]
+    modulo_permiso = "agenda"
+
+    def _validar_causa_del_estudio(self, attrs: dict) -> None:
+        causa = attrs.get("causa")
+        if causa is not None and causa.estudio_id != self.request.user.estudio_id:
+            raise ValidationError({"causa": "La causa no pertenece a tu estudio."})
 
     def get_queryset(self):
         eventos = eventos_visibles(self.request.user).select_related("causa")
@@ -63,12 +73,14 @@ class EventoViewSet(ModelViewSet):
         return eventos
 
     def perform_create(self, serializer) -> None:
+        self._validar_causa_del_estudio(serializer.validated_data)
         serializer.save(
             creado_por=self.request.user,
             actualizado_por=self.request.user,
         )
 
     def perform_update(self, serializer) -> None:
+        self._validar_causa_del_estudio(serializer.validated_data)
         evento = serializer.save(actualizado_por=self.request.user)
         sincronizar_celdas_desde_evento(evento, self.request.user)
 
@@ -86,6 +98,18 @@ class EventoViewSet(ModelViewSet):
 )
 class CitaViewSet(ModelViewSet):
     serializer_class = CitaSerializer
+    permission_classes = [IsAuthenticated, PermisoModuloEstudio]
+    modulo_permiso = "agenda"
+
+    def _validar_contacto_del_estudio(self, attrs: dict) -> None:
+        contacto = attrs.get("contacto")
+        if (
+            contacto is not None
+            and contacto.estudio_id != self.request.user.estudio_id
+        ):
+            raise ValidationError(
+                {"contacto": "El contacto no pertenece a tu estudio."},
+            )
 
     def get_queryset(self):
         citas = citas_visibles(self.request.user).select_related("contacto")
@@ -97,10 +121,13 @@ class CitaViewSet(ModelViewSet):
         return citas
 
     def perform_create(self, serializer) -> None:
+        self._validar_contacto_del_estudio(serializer.validated_data)
         serializer.save(
+            estudio=self.request.user.estudio,
             creado_por=self.request.user,
             actualizado_por=self.request.user,
         )
 
     def perform_update(self, serializer) -> None:
+        self._validar_contacto_del_estudio(serializer.validated_data)
         serializer.save(actualizado_por=self.request.user)

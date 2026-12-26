@@ -7,6 +7,8 @@ from django import forms
 from foros.contactos.models import Contacto
 from foros.core.forms import FormularioBase
 from foros.core.models import Causa
+from foros.core.permisos import causas_visibles
+from foros.core.permisos import contactos_visibles
 
 from .models import Cita
 from .models import Evento
@@ -38,10 +40,15 @@ class EventoForm(FormularioBase):
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
+        causas_qs = (
+            causas_visibles(self.usuario)
+            if self.usuario is not None
+            else Causa.objects.all()
+        )
         cast(
             "forms.ModelChoiceField",
             self.fields["causa"],
-        ).queryset = Causa.objects.order_by("numero")
+        ).queryset = causas_qs.order_by("numero")
 
 
 class CitaForm(FormularioBase):
@@ -65,7 +72,12 @@ class CitaForm(FormularioBase):
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
+        contactos_qs = (
+            contactos_visibles(self.usuario)
+            if self.usuario is not None
+            else Contacto.objects.all()
+        )
         cast(
             "forms.ModelChoiceField",
             self.fields["contacto"],
-        ).queryset = Contacto.objects.filter(activo=True).order_by("nombre")
+        ).queryset = contactos_qs.filter(activo=True).order_by("nombre")

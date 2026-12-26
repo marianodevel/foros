@@ -22,6 +22,12 @@ from .constants import TipoMedio
 
 
 class Contacto(RegistroAuditado):
+    estudio = models.ForeignKey(
+        "users.Estudio",
+        on_delete=models.PROTECT,
+        related_name="contactos",
+        verbose_name=_("estudio"),
+    )
     tipo = models.CharField(_("tipo"), max_length=20, choices=TipoContacto.choices)
     nombre = models.CharField(_("nombre"), max_length=255, db_index=True)
     notas = models.TextField(_("notas"), blank=True)
@@ -33,7 +39,7 @@ class Contacto(RegistroAuditado):
         ordering = ["nombre"]
         constraints = [
             models.UniqueConstraint(
-                fields=["tipo", "nombre"],
+                fields=["estudio", "tipo", "nombre"],
                 condition=models.Q(tipo__in=TIPOS_INSTITUCIONALES),
                 name="contacto_institucional_nombre_unico",
             ),
@@ -53,6 +59,13 @@ class Contacto(RegistroAuditado):
         return self.tipo in TIPOS_INSTITUCIONALES
 
     def save(self, *args, **kwargs) -> None:
+        if self.estudio_id is None:
+            if self.creado_por_id:
+                self.estudio_id = self.creado_por.estudio_id
+            else:
+                from foros.users.models import Estudio  # noqa: PLC0415
+
+                self.estudio = Estudio.obtener_por_defecto()
         if self.es_institucional:
             self.activo = True
         super().save(*args, **kwargs)
