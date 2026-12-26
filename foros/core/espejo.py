@@ -52,10 +52,13 @@ def _juzgado(nombre: str | None, *, estudio: Estudio) -> Contacto | None:
     """
     if not nombre or not nombre.strip():
         return None
+    limpio = nombre.strip()
+    if limpio.lower().startswith(("secretaria", "secretaría")):
+        return None
     contacto, _ = Contacto.objects.get_or_create(
         estudio=estudio,
         tipo=TipoContacto.JUZGADO,
-        nombre=nombre.strip(),
+        nombre=limpio,
     )
     return contacto
 

@@ -419,3 +419,18 @@ def test_migracion_limpia_causas_no_privadas_y_protege_datos_manuales(
     assert Causa.objects.filter(pk=c_celda.pk).exists()
     assert Causa.objects.filter(pk=c_evento.pk).exists()
     assert Causa.objects.filter(pk=c_contacto.pk).exists()
+
+
+def test_espejo_no_crea_secretaria_como_juzgado() -> None:
+    exp = Expediente.objects.create(
+        usuario_asignado="jperez",
+        numero_expediente="999/2026",
+        caratula="Con secretaría como dependencia",
+        dependencia="SECRETARIA NRO. 1",
+    )
+
+    causa = espejar_expediente(exp)
+
+    assert causa is not None
+    assert causa.juzgado is None
+    assert not Contacto.objects.filter(nombre="SECRETARIA NRO. 1").exists()
