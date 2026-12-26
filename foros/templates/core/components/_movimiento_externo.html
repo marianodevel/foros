@@ -1,0 +1,51 @@
+<div class="border-start border-3 border-primary ps-3 py-2 mb-3">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    {% if mov.tipo %}<span class="badge bg-secondary">{{ mov.tipo }}</span>{% endif %}
+    <small class="text-muted">
+      {% if mov.fecha_principal %}
+        {{ mov.fecha_principal|date:"d/m/Y H:i" }}
+      {% else %}
+        Sin fecha
+      {% endif %}
+    </small>
+    {% if mov.codigo_escrito %}<span class="badge bg-body-secondary text-body border">{{ mov.codigo_escrito }}</span>{% endif %}
+  </div>
+  <p class="mb-2 siped-movimiento-descripcion">{{ mov.descripcion|default:"Sin texto" }}</p>
+  <div class="small text-muted d-flex flex-wrap gap-3">
+    <span>Estado: {{ mov.estado|default:"—" }}</span>
+    <span>Generado por: {{ mov.generado_por|default:"—" }}</span>
+    {% if mov.tasa %}<span class="badge badge-nord-aviso">{{ mov.tasa }}</span>{% endif %}
+    {% if mov.fecha_publicacion %}<span>Publicado: {{ mov.fecha_publicacion|date:"d/m/Y H:i" }}</span>{% endif %}
+  </div>
+  {% if not solo_lectura_cliente %}
+    <div class="mt-2">
+      {% for adj in mov.adjuntos %}
+        <a href="{{ adj.url_descarga }}"
+           class="btn btn-sm btn-outline-primary m-1"
+           target="_blank"
+           rel="noopener"
+           title="{{ adj.nombre }}"
+           aria-label="Descargar PDF {{ adj.nombre }}">
+          <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF{% if mov.adjuntos|length > 1 %} {{ forloop.counter }}{% endif %}: {{ adj.nombre|truncatechars:24 }}
+        </a>
+      {% endfor %}
+      {% if mov.link_escrito %}
+        <a href="{{ mov.link_escrito }}"
+           class="btn btn-sm btn-outline-secondary m-1"
+           target="_blank"
+           rel="noopener">
+          <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver en el sistema
+        </a>
+      {% elif not mov.adjuntos and detalle_externo.link_detalle %}
+        <a href="{{ detalle_externo.link_detalle }}"
+           class="btn btn-sm btn-outline-secondary m-1"
+           target="_blank"
+           rel="noopener">
+          <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver expediente en el sistema
+        </a>
+      {% elif not mov.adjuntos %}
+        <span class="badge bg-body-secondary text-body-secondary border">Sin adjuntos</span>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>

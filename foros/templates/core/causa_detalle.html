@@ -204,14 +204,14 @@
 
   <!-- Contenido de las pestañas -->
   <div class="tab-content bg-body border border-top-0 rounded-bottom p-3 p-md-4 shadow-sm" id="causaTabsContent">
-    <!-- Pestaña 1: Movimientos SIPED -->
+    <!-- Pestaña 1: Movimientos del sistema externo -->
     <div class="tab-pane fade {% if tab_inicial == 'movimientos' %}show active{% endif %}"
          id="tab-movimientos"
          role="tabpanel"
          aria-labelledby="tab-btn-movimientos"
          tabindex="0">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 class="h5 mb-0">Movimientos de SIPED</h2>
+        <h2 class="h5 mb-0">Movimientos{% if detalle_externo %} de {{ detalle_externo.sistema_nombre }}{% endif %}</h2>
         <div class="d-flex flex-wrap align-items-center gap-2">
           {% if movimientos %}
             <div class="input-group input-group-sm" style="max-width: 260px;">
@@ -223,32 +223,32 @@
                      aria-label="Filtrar movimientos" />
             </div>
           {% endif %}
-          {% if expediente_siped and expediente_siped.link_detalle and not es_cliente %}
-            <a href="{{ expediente_siped.link_detalle }}"
+          {% if detalle_externo and detalle_externo.link_detalle and not es_cliente %}
+            <a href="{{ detalle_externo.link_detalle }}"
                class="btn btn-outline-secondary btn-sm"
                target="_blank"
                rel="noopener">
-              <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Abrir en intranet
+              <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Abrir en sistema
             </a>
           {% endif %}
         </div>
       </div>
 
-      {% if not expediente_siped %}
+      {% if not detalle_externo %}
         <div class="text-muted text-center py-4">
-          Esta causa no está vinculada a un expediente sincronizado de SIPED.
+          Esta causa no está vinculada a un expediente sincronizado de un sistema externo.
         </div>
       {% elif not movimientos %}
         <div class="text-muted text-center py-4">
           No hay movimientos sincronizados todavía para el expediente
-          <span class="font-mono-data">{{ expediente_siped.numero_expediente }}</span>.
+          <span class="font-mono-data">{{ detalle_externo.numero }}</span>.
         </div>
       {% else %}
         <div id="listaMovimientos">
           {% for mov in movimientos %}
             <div class="movimiento-item"
                  data-search="{{ mov.tipo|default:''|lower }} {{ mov.descripcion|default:''|lower }} {{ mov.codigo_escrito|default:''|lower }} {{ mov.estado|default:''|lower }}">
-              {% include "siped/components/_movimiento.html" with mov=mov expediente=expediente_siped solo_lectura_cliente=es_cliente %}
+              {% include "core/components/_movimiento_externo.html" with mov=mov detalle_externo=detalle_externo solo_lectura_cliente=es_cliente %}
             </div>
           {% endfor %}
         </div>

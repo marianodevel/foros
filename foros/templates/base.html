@@ -122,11 +122,13 @@
                     </li>
                   {% endif %}
                   {% if not es_usuario_cliente %}
-                    <li class="nav-item">
-                      <a class="nav-link {% if request.resolver_match.namespace == 'siped' %}active{% endif %}"
-                         {% if request.resolver_match.namespace == 'siped' %}aria-current="page"{% endif %}
-                         href="{% url 'siped:indice' %}">SIPED</a>
-                    </li>
+                    {% for sis in sistemas_externos_menu %}
+                      <li class="nav-item">
+                        <a class="nav-link {% if request.resolver_match.namespace == sis.namespace %}active{% endif %}"
+                           {% if request.resolver_match.namespace == sis.namespace %}aria-current="page"{% endif %}
+                           href="{% url sis.url_name %}">{{ sis.nombre }}</a>
+                      </li>
+                    {% endfor %}
                   {% endif %}
                   {% if puede_administrar_estudio %}
                     <li class="nav-item">

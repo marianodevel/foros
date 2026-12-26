@@ -206,6 +206,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "foros.users.context_processors.allauth_settings",
                 "foros.users.context_processors.permisos_estudio",
+                "foros.core.context_processors.sistemas_externos",
             ],
         },
     },

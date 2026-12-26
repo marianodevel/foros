@@ -18,22 +18,24 @@
       <h1 class="h3 mb-0">Resumen</h1>
       {% if request.user.is_authenticated %}
         <div class="d-flex flex-wrap align-items-center gap-2">
-          {% if siped_conectado and not siped_sesion_activa %}
-            <a href="{% url 'siped:login' %}?renovar=1" class="btn btn-sm btn-warning">
-              <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Sesión SIPED vencida — Renovar
-            </a>
-          {% elif siped_conectado %}
-            <a href="{% url 'siped:indice' %}" class="dashboard-siped-link">
-              <i class="bi bi-building-check me-1" aria-hidden="true"></i>SIPED activo
-              {% if siped_novedades_sin_ver %}
-                <span class="badge badge-pendientes-nord rounded-pill ms-1">{{ siped_novedades_sin_ver }}</span>
-              {% endif %}
-            </a>
-          {% else %}
-            <a href="{% url 'siped:login' %}" class="dashboard-siped-link">
-              <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Conectar SIPED
-            </a>
-          {% endif %}
+          {% for sis in sistemas_dashboard %}
+            {% if sis.conectado and not sis.sesion_activa %}
+              <a href="{{ sis.url_renovar|default:sis.url_login }}" class="btn btn-sm btn-warning">
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ sis.etiqueta_vencida }}
+              </a>
+            {% elif sis.conectado %}
+              <a href="{{ sis.url_indice }}" class="dashboard-siped-link">
+                <i class="bi bi-building-check me-1" aria-hidden="true"></i>{{ sis.etiqueta_activo }}
+                {% if sis.novedades_sin_ver %}
+                  <span class="badge badge-pendientes-nord rounded-pill ms-1">{{ sis.novedades_sin_ver }}</span>
+                {% endif %}
+              </a>
+            {% else %}
+              <a href="{{ sis.url_login }}" class="dashboard-siped-link">
+                <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>{{ sis.etiqueta_conectar }}
+              </a>
+            {% endif %}
+          {% endfor %}
           <a href="{% url 'core:tablero_causas' %}" class="btn btn-sm btn-primary">
             <i class="bi bi-kanban me-1" aria-hidden="true"></i>Abrir tablero
           </a>

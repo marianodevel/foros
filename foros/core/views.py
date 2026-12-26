@@ -18,7 +18,6 @@ from foros.users.permisos_catalogo import PermisoEstudio
 
 from .constants import ColorTablero
 from .constants import EstadoCausa
-from .espejo import CODIGO_SIPED
 from .forms import CausaContactoForm
 from .forms import CausaForm
 from .forms import CuentaExternaForm
@@ -29,6 +28,7 @@ from .permisos import causas_visibles
 from .permisos import exigir_permiso
 from .permisos import puede_autorizar_clientes
 from .permisos import requiere_permiso
+from .sistemas import obtener_detalle_y_movimientos
 
 POR_PAGINA = 20
 
@@ -139,30 +139,6 @@ def _contexto_contactos(
     }
 
 
-def _expediente_y_movimientos_siped(causa: Causa):
-    """Devuelve el expediente SIPED y sus movimientos si la causa está vinculada."""
-    if (
-        not causa.sistema
-        or causa.sistema.codigo != CODIGO_SIPED
-        or not causa.referencia_externa.isdigit()
-    ):
-        return None, []
-
-    from foros.siped.models import Expediente  # noqa: PLC0415
-    from foros.siped.models import Movimiento  # noqa: PLC0415
-
-    expediente = Expediente.objects.filter(pk=int(causa.referencia_externa)).first()
-    if expediente is None:
-        return None, []
-
-    movimientos = (
-        Movimiento.objects.filter(expediente=expediente)
-        .ordenados_por_evento()
-        .prefetch_related("documentos")
-    )
-    return expediente, list(movimientos)
-
-
 @requiere_permiso(PermisoEstudio.CAUSAS_VER.value)
 def causa_detalle(request, pk: int):
     causa = get_object_or_404(
@@ -174,7 +150,7 @@ def causa_detalle(request, pk: int):
         ),
         pk=pk,
     )
-    expediente_siped, movimientos = _expediente_y_movimientos_siped(causa)
+    detalle_externo, movimientos = obtener_detalle_y_movimientos(causa)
     if request.user.es_cliente:
         contexto = {
             "causa": causa,
@@ -184,9 +160,9 @@ def causa_detalle(request, pk: int):
             "eventos": list(causa.eventos.order_by("inicio")),
             "pendientes": [],
             "pendientes_activos_count": 0,
-            "expediente_siped": expediente_siped,
+            "detalle_externo": detalle_externo,
             "movimientos": movimientos,
-            "tab_inicial": "movimientos" if expediente_siped else "eventos",
+            "tab_inicial": "movimientos" if detalle_externo else "eventos",
             "es_cliente": True,
             "puede_autorizar_clientes": False,
         }
@@ -206,9 +182,9 @@ def causa_detalle(request, pk: int):
     contexto["pendientes_activos_count"] = sum(
         1 for p in pendientes if p.color == ColorTablero.ROJO
     )
-    contexto["expediente_siped"] = expediente_siped
+    contexto["detalle_externo"] = detalle_externo
     contexto["movimientos"] = movimientos
-    contexto["tab_inicial"] = "movimientos" if expediente_siped else "eventos"
+    contexto["tab_inicial"] = "movimientos" if detalle_externo else "eventos"
     contexto["es_cliente"] = False
     return render(request, "core/causa_detalle.html", contexto)
 

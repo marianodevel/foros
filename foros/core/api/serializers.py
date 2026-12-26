@@ -9,7 +9,6 @@ from foros.core.models import CeldaTablero
 from foros.core.models import CuentaExterna
 from foros.core.models import RolContacto
 from foros.core.models import SistemaExterno
-from foros.siped.models import Movimiento
 
 
 class SistemaExternoSerializer(serializers.ModelSerializer[SistemaExterno]):
@@ -147,20 +146,15 @@ class CeldaTableroSerializer(serializers.ModelSerializer[CeldaTablero]):
         read_only_fields = ["evento_origen", "creado", "actualizado"]
 
 
-class MovimientoSIPEDSerializer(serializers.ModelSerializer[Movimiento]):
-    class Meta:
-        model = Movimiento
-        fields = [
-            "id",
-            "codigo_escrito",
-            "tipo",
-            "estado",
-            "generado_por",
-            "descripcion",
-            "tasa",
-            "fecha_presentacion",
-            "fecha_firma",
-            "fecha_publicacion",
-            "link_escrito",
-        ]
-        read_only_fields = fields
+class MovimientoExternoSerializer(serializers.Serializer):
+    id = serializers.CharField(read_only=True)
+    codigo_escrito = serializers.CharField(read_only=True, allow_blank=True)
+    tipo = serializers.CharField(read_only=True, allow_blank=True)
+    estado = serializers.CharField(read_only=True, allow_blank=True)
+    generado_por = serializers.CharField(read_only=True, allow_blank=True)
+    descripcion = serializers.CharField(read_only=True, allow_blank=True)
+    tasa = serializers.CharField(read_only=True, allow_blank=True)
+    fecha_presentacion = serializers.DateTimeField(read_only=True, allow_null=True)
+    fecha_firma = serializers.DateTimeField(read_only=True, allow_null=True)
+    fecha_publicacion = serializers.DateTimeField(read_only=True, allow_null=True)
+    link_escrito = serializers.CharField(read_only=True, allow_blank=True)
