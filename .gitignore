@@ -282,7 +282,10 @@ foros/media/
 .aider-desk/
 .claude/
 .opencode/
+.spannercg/
+graphify-out/
 skills-lock.json
+spannercg.json
 
 # Planillas locales con datos de clientes
 Causas.xlsx
