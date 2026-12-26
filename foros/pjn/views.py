@@ -23,11 +23,14 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from foros.core.espejo import obtener_sistema
+from foros.core.models import CuentaExterna
 from foros.core.permisos import causas_visibles
 
 from . import gestor_tareas
 from .auth import autenticar_en_pjn
 from .constants import CODIGO_PJN
+from .constants import NOMBRE_PJN
 from .exceptions import ErrorPJN
 from .exceptions import RateLimitPJN
 from .exceptions import SesionPJNExpirada
@@ -184,6 +187,12 @@ def login_view(request):
                 cuit_sesion = datos_sesion["cuit"]
                 request.session["pjn_cuit"] = cuit_sesion
                 guardar_sesion_pjn(cuit_sesion, datos_sesion)
+                if request.user.is_authenticated and not request.user.es_cliente:
+                    CuentaExterna.objects.get_or_create(
+                        sistema=obtener_sistema(CODIGO_PJN, nombre=NOMBRE_PJN),
+                        identificador=cuit_sesion,
+                        defaults={"usuario": request.user, "activo": True},
+                    )
                 messages.success(
                     request,
                     f"Sesión de PJN iniciada para {cuit_sesion}.",

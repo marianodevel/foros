@@ -84,7 +84,9 @@
               </td>
               <td class="font-mono-data small">{{ est.slug }}</td>
               <td class="tabular-nums">{{ est.usuarios_activos }} / {{ est.total_usuarios }}</td>
-              <td class="tabular-nums">{{ est.total_causas }}</td>
+              <td class="tabular-nums">
+                <a href="{% url 'sistema:causas_lista' %}?estudio={{ est.pk }}" class="text-decoration-none">{{ est.total_causas }}</a>
+              </td>
               <td>
                 {% if est.activo %}
                   <span class="badge text-bg-success">Activo</span>

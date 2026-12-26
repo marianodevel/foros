@@ -250,3 +250,73 @@ def test_descarga_pdf_por_sesion_pjn_y_por_causa_abogado(
         assert resp.status_code == HTTPStatus.OK
         assert resp["Content-Type"] == "application/pdf"
         assert b"".join(resp.streaming_content) == b"%PDF-1.4 hola"
+
+
+def test_pjn_login_autovincula_cuenta_para_usuario_django_no_cliente(client) -> None:
+    estudio = EstudioFactory(slug="est-pjn-autolink")
+    abogado = UserFactory(
+        estudio=estudio,
+        rol=estudio.roles.get(nombre=ROL_ABOGADO),
+    )
+    sistema_pjn = obtener_sistema(CODIGO_PJN, nombre=NOMBRE_PJN)
+    ExpedientePJN.objects.create(
+        cuit_usuario=CUIT,
+        pjn_id=905001,
+        clave="FCR 5001/2026",
+        caratula="HUERFANA EN PRINCIPAL",
+    )
+    causa = Causa.objects.get(sistema=sistema_pjn, referencia_externa="905001")
+    assert causa.estudio != estudio
+    assert not CuentaExterna.objects.filter(
+        sistema=sistema_pjn,
+        identificador=CUIT,
+    ).exists()
+
+    client.force_login(abogado)
+    with patch("foros.pjn.views.autenticar_en_pjn") as mock_auth:
+        mock_auth.return_value = {
+            "access_token": "tok",
+            "refresh_token": "ref",
+            "expires_at": time.time() + 300,
+            "cuit": CUIT,
+            "nombre_usuario": "ABOGADO PRUEBA",
+            "cookies": {},
+        }
+        resp = client.post(
+            reverse("pjn:login"),
+            {"cuit": "20-12345678-9", "password": "clave"},
+        )
+
+    assert resp.status_code == HTTPStatus.FOUND
+    cuenta = CuentaExterna.objects.get(sistema=sistema_pjn, identificador=CUIT)
+    assert cuenta.usuario == abogado
+    causa.refresh_from_db()
+    assert causa.estudio == estudio
+    assert causa.usuarios.filter(usuario=abogado).exists()
+    assert (
+        Causa.objects.filter(sistema=sistema_pjn, referencia_externa="905001").count()
+        == 1
+    )
+
+
+def test_pjn_login_anonimo_no_crea_cuenta_externa(client) -> None:
+    sistema_pjn = obtener_sistema(CODIGO_PJN, nombre=NOMBRE_PJN)
+    with patch("foros.pjn.views.autenticar_en_pjn") as mock_auth:
+        mock_auth.return_value = {
+            "access_token": "tok",
+            "refresh_token": "ref",
+            "expires_at": time.time() + 300,
+            "cuit": CUIT,
+            "nombre_usuario": "ABOGADO PRUEBA",
+            "cookies": {},
+        }
+        resp = client.post(
+            reverse("pjn:login"),
+            {"cuit": "20-12345678-9", "password": "clave"},
+        )
+
+    assert resp.status_code == HTTPStatus.FOUND
+    assert not CuentaExterna.objects.filter(
+        sistema=sistema_pjn,
+        identificador=CUIT,
+    ).exists()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
@@ -17,6 +19,7 @@ from django.views.decorators.http import require_POST
 
 from foros.contactos.constants import TipoContacto
 from foros.contactos.models import Contacto
+from foros.core.espejo import reasignar_causas_a_estudio
 from foros.core.models import Causa
 from foros.core.models import RolContacto
 from foros.core.models import SistemaExterno
@@ -554,3 +557,109 @@ def rol_contacto_eliminar(request, pk: int):
     else:
         messages.success(request, f"Rol de contacto {nombre} eliminado.")
     return redirect("sistema:roles_contacto_lista")
+
+
+@requiere_superusuario
+def causas_lista(request):
+    estudio_id = request.GET.get("estudio", "").strip()
+    sistema_filtro = request.GET.get("sistema", "").strip()
+    busqueda = request.GET.get("q", "").strip()
+
+    causas = Causa.objects.select_related("estudio", "sistema", "juzgado").order_by(
+        "estudio__nombre",
+        "-fecha_ult_mov",
+        "numero",
+        "pk",
+    )
+    if estudio_id.isdigit():
+        causas = causas.filter(estudio_id=int(estudio_id))
+    if sistema_filtro == "manual":
+        causas = causas.filter(sistema__isnull=True)
+    elif sistema_filtro.isdigit():
+        causas = causas.filter(sistema_id=int(sistema_filtro))
+    if busqueda:
+        causas = causas.filter(
+            Q(numero__icontains=busqueda)
+            | Q(caratula__icontains=busqueda)
+            | Q(referencia_externa__icontains=busqueda),
+        )
+
+    pagina = Paginator(causas, POR_PAGINA).get_page(request.GET.get("page"))
+    return render(
+        request,
+        "users/sistema/causas_lista.html",
+        {
+            "tab_activa": "causas",
+            "pagina": pagina,
+            "estudios": Estudio.objects.order_by("nombre"),
+            "estudios_activos": Estudio.objects.filter(activo=True).order_by("nombre"),
+            "sistemas": SistemaExterno.objects.order_by("nombre"),
+            "estudio_filtro": estudio_id,
+            "sistema_filtro": sistema_filtro,
+            "q": busqueda,
+        },
+    )
+
+
+@requiere_superusuario
+@require_POST
+def causas_reasignar(request):
+    params = {
+        clave: request.POST.get(clave, "").strip()
+        for clave in ("estudio", "sistema", "q", "page")
+    }
+    params = {clave: valor for clave, valor in params.items() if valor}
+    destino_url = reverse("sistema:causas_lista")
+    if params:
+        destino_url = f"{destino_url}?{urlencode(params)}"
+
+    estudio_destino_id = request.POST.get("estudio_destino", "").strip()
+    causas_ids = [
+        int(cid) for cid in request.POST.getlist("causas") if cid.isdigit()
+    ]
+
+    if not estudio_destino_id.isdigit():
+        messages.error(request, "Seleccioná un estudio destino válido.")
+        return redirect(destino_url)
+
+    estudio_destino = Estudio.objects.filter(pk=int(estudio_destino_id)).first()
+    if estudio_destino is None:
+        messages.error(request, "El estudio destino seleccionado no existe.")
+        return redirect(destino_url)
+
+    if not causas_ids:
+        messages.warning(request, "Seleccioná al menos una causa para reasignar.")
+        return redirect(destino_url)
+
+    resultado = reasignar_causas_a_estudio(
+        Causa.objects.filter(pk__in=causas_ids),
+        estudio_destino,
+    )
+    reasignadas = resultado["reasignadas"]
+    duplicadas = resultado["omitidas_duplicadas"]
+    mismo_estudio = resultado["omitidas_mismo_estudio"]
+
+    if reasignadas:
+        messages.success(
+            request,
+            f"Se asignaron {reasignadas} causa(s) al estudio {estudio_destino.nombre}.",
+        )
+    if duplicadas:
+        messages.warning(
+            request,
+            f"Se omitieron {duplicadas} causa(s) porque ya existían en "
+            f"{estudio_destino.nombre}.",
+        )
+    if mismo_estudio and not reasignadas and not duplicadas:
+        messages.info(
+            request,
+            f"Las {mismo_estudio} causa(s) seleccionadas ya pertenecían a "
+            f"{estudio_destino.nombre}.",
+        )
+    elif mismo_estudio:
+        messages.info(
+            request,
+            f"Se omitieron {mismo_estudio} causa(s) que ya pertenecían a "
+            f"{estudio_destino.nombre}.",
+        )
+    return redirect(destino_url)

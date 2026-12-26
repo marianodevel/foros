@@ -65,6 +65,7 @@ def test_acceso_restringido_solo_superusuario(client) -> None:
         reverse("sistema:resumen"),
         reverse("sistema:estudios_lista"),
         reverse("sistema:usuarios_lista"),
+        reverse("sistema:causas_lista"),
         reverse("sistema:sistemas_lista"),
         reverse("sistema:roles_contacto_lista"),
     )
@@ -80,6 +81,13 @@ def test_acceso_restringido_solo_superusuario(client) -> None:
         client.force_login(usuario)
         for ruta in rutas:
             assert client.get(ruta).status_code == HTTPStatus.FORBIDDEN
+        assert (
+            client.post(
+                reverse("sistema:causas_reasignar"),
+                {"estudio_destino": est.pk, "causas": []},
+            ).status_code
+            == HTTPStatus.FORBIDDEN
+        )
 
     # Navbar no muestra /sistema/ a admin de estudio ni abogado
     client.force_login(admin_estudio)
@@ -306,3 +314,90 @@ def test_catalogos_globales_sistemas_y_roles_contacto(client) -> None:
     vinculo.delete()
     client.post(reverse("sistema:rol_contacto_eliminar", args=[rol.pk]))
     assert not RolContacto.objects.filter(pk=rol.pk).exists()
+
+
+def test_causas_lista_filtros_y_reasignacion_masiva(client) -> None:
+    superu = _superuser()
+    client.force_login(superu)
+
+    est_a = EstudioFactory(slug="causas-est-a")
+    est_b = EstudioFactory(slug="causas-est-b")
+    sis = SistemaExterno.objects.create(codigo="pjn-ui", nombre="PJN UI")
+
+    c_ext = Causa.objects.create(
+        estudio=est_a,
+        sistema=sis,
+        referencia_externa="9901",
+        numero="FCR 9901/2026",
+        caratula="ALFA c/ BETA",
+    )
+    c_dup_a = Causa.objects.create(
+        estudio=est_a,
+        sistema=sis,
+        referencia_externa="9902",
+        numero="FCR 9902/2026",
+        caratula="DUP EN A",
+    )
+    Causa.objects.create(
+        estudio=est_b,
+        sistema=sis,
+        referencia_externa="9902",
+        numero="FCR 9902/2026",
+        caratula="DUP EN B",
+    )
+    c_manual = Causa.objects.create(
+        estudio=est_a,
+        numero="MAN-1/2026",
+        caratula="CAUSA MANUAL",
+    )
+
+    # Filtro por estudio
+    html_a = client.get(
+        reverse("sistema:causas_lista"),
+        {"estudio": est_a.pk},
+    ).content.decode()
+    assert "FCR 9901/2026" in html_a
+    assert "MAN-1/2026" in html_a
+    assert "DUP EN B" not in html_a
+
+    # Filtro por sistema manual
+    html_man = client.get(
+        reverse("sistema:causas_lista"),
+        {"sistema": "manual"},
+    ).content.decode()
+    assert "MAN-1/2026" in html_man
+    assert "FCR 9901/2026" not in html_man
+
+    # Filtro por sistema externo y búsqueda q
+    html_q = client.get(
+        reverse("sistema:causas_lista"),
+        {"sistema": sis.pk, "q": "ALFA"},
+    ).content.decode()
+    assert "FCR 9901/2026" in html_q
+    assert "DUP EN A" not in html_q
+
+    # Reasignación masiva con un duplicado omitido y filtros preservados
+    resp = client.post(
+        reverse("sistema:causas_reasignar"),
+        {
+            "estudio_destino": est_b.pk,
+            "causas": [c_ext.pk, c_dup_a.pk, c_manual.pk],
+            "estudio": str(est_a.pk),
+            "q": "FCR",
+        },
+        follow=True,
+    )
+    assert resp.status_code == HTTPStatus.OK
+    assert f"estudio={est_a.pk}" in resp.redirect_chain[0][0]
+    assert "q=FCR" in resp.redirect_chain[0][0]
+
+    c_ext.refresh_from_db()
+    c_dup_a.refresh_from_db()
+    c_manual.refresh_from_db()
+    assert c_ext.estudio == est_b
+    assert c_manual.estudio == est_b
+    assert c_dup_a.estudio == est_a
+
+    html_resp = resp.content.decode()
+    assert "Se asignaron 2 causa(s)" in html_resp
+    assert "Se omitieron 1 causa(s)" in html_resp

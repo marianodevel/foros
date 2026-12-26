@@ -33,7 +33,9 @@
 
   <div class="row g-3 mb-4">
     <div class="col-4">
-      <div class="card"><div class="card-body py-2"><div class="small text-body-secondary">Causas</div><div class="h5 mb-0 tabular-nums">{{ total_causas }}</div></div></div>
+      <a href="{% url 'sistema:causas_lista' %}?estudio={{ estudio.pk }}" class="text-decoration-none text-reset">
+        <div class="card"><div class="card-body py-2"><div class="small text-body-secondary">Causas</div><div class="h5 mb-0 tabular-nums">{{ total_causas }}</div></div></div>
+      </a>
     </div>
     <div class="col-4">
       <div class="card"><div class="card-body py-2"><div class="small text-body-secondary">Contactos</div><div class="h5 mb-0 tabular-nums">{{ total_contactos }}</div></div></div>

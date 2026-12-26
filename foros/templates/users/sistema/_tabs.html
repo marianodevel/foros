@@ -32,6 +32,13 @@
     </a>
   </li>
   <li class="nav-item">
+    <a class="nav-link {% if tab_activa == 'causas' %}active{% endif %}"
+       {% if tab_activa == 'causas' %}aria-current="page"{% endif %}
+       href="{% url 'sistema:causas_lista' %}">
+      <i class="bi bi-briefcase me-1" aria-hidden="true"></i>Causas
+    </a>
+  </li>
+  <li class="nav-item">
     <a class="nav-link {% if tab_activa == 'sistemas' %}active{% endif %}"
        {% if tab_activa == 'sistemas' %}aria-current="page"{% endif %}
        href="{% url 'sistema:sistemas_lista' %}">

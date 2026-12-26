@@ -15,14 +15,21 @@ from foros.contactos.models import Contacto
 from foros.contactos.models import Secretaria
 from foros.core.constants import ColorTablero
 from foros.core.constants import TipoCausa
+from foros.core.espejo import espejar_causa_externa
 from foros.core.espejo import espejar_expediente
+from foros.core.espejo import reasignar_causas_a_estudio
 from foros.core.models import Causa
 from foros.core.models import CausaContacto
+from foros.core.models import CausaUsuario
 from foros.core.models import CeldaTablero
 from foros.core.models import CuentaExterna
 from foros.core.models import RolContacto
 from foros.core.models import SistemaExterno
+from foros.core.sistemas import DatosCausaExterna
 from foros.siped.models import Expediente
+from foros.users.models import Estudio
+from foros.users.tests.factories import EstudioFactory
+from foros.users.tests.factories import UserFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -434,3 +441,198 @@ def test_espejo_no_crea_secretaria_como_juzgado() -> None:
     assert causa is not None
     assert causa.juzgado is None
     assert not Contacto.objects.filter(nombre="SECRETARIA NRO. 1").exists()
+
+
+def test_reasignar_causas_a_estudio_remapea_contactos_y_limpia_vinculos() -> None:
+    est_origen = EstudioFactory(slug="origen-reasig")
+    est_destino = EstudioFactory(slug="destino-reasig")
+    usr_origen = UserFactory(estudio=est_origen)
+    usr_destino = UserFactory(estudio=est_destino)
+
+    juzgado_orig = Contacto.objects.create(
+        estudio=est_origen,
+        tipo=TipoContacto.JUZGADO,
+        nombre="Juzgado Federal 1",
+    )
+    sec_orig = Secretaria.objects.create(
+        juzgado=juzgado_orig,
+        nombre="Secretaría Civil",
+    )
+    org_orig = Contacto.objects.create(
+        estudio=est_origen,
+        tipo=TipoContacto.ORGANISMO,
+        nombre="Organismo X",
+    )
+    cli_orig = Contacto.objects.create(
+        estudio=est_origen,
+        tipo=TipoContacto.CLIENTE,
+        nombre="Cliente Origen",
+    )
+    cli_dest = Contacto.objects.create(
+        estudio=est_destino,
+        tipo=TipoContacto.CLIENTE,
+        nombre="Cliente Destino",
+    )
+    rol, _ = RolContacto.objects.get_or_create(
+        nombre="Cliente",
+        defaults={"tipo_contacto": TipoContacto.CLIENTE},
+    )
+
+    causa = Causa.objects.create(
+        estudio=est_origen,
+        numero="FCR 10/2026",
+        caratula="Caso con vínculos",
+        notas="Nota importante",
+        juzgado=juzgado_orig,
+        secretaria=sec_orig,
+        organismo=org_orig,
+    )
+    CausaUsuario.objects.create(causa=causa, usuario=usr_origen)
+    CausaUsuario.objects.create(causa=causa, usuario=usr_destino)
+    CausaContacto.objects.create(causa=causa, contacto=cli_orig, rol=rol)
+    CausaContacto.objects.create(causa=causa, contacto=cli_dest, rol=rol)
+    evento = Evento.objects.create(
+        causa=causa,
+        titulo="Audiencia",
+        inicio=datetime(2026, 12, 26, 10, 0, tzinfo=UTC),
+    )
+    celda = CeldaTablero.objects.create(
+        causa=causa,
+        titulo="Pendiente",
+        color=ColorTablero.ROJO,
+    )
+
+    resultado = reasignar_causas_a_estudio([causa], est_destino)
+
+    assert resultado == {
+        "reasignadas": 1,
+        "omitidas_mismo_estudio": 0,
+        "omitidas_duplicadas": 0,
+    }
+    causa.refresh_from_db()
+    assert causa.estudio == est_destino
+    assert causa.notas == "Nota importante"
+    assert causa.juzgado is not None
+    assert causa.juzgado.estudio == est_destino
+    assert causa.juzgado.nombre == "Juzgado Federal 1"
+    assert causa.secretaria is not None
+    assert causa.secretaria.juzgado_id == causa.juzgado_id
+    assert causa.secretaria.nombre == "Secretaría Civil"
+    assert causa.organismo is not None
+    assert causa.organismo.estudio == est_destino
+    assert causa.organismo.nombre == "Organismo X"
+    assert list(causa.usuarios.values_list("usuario_id", flat=True)) == [usr_destino.pk]
+    assert list(causa.contactos.values_list("contacto_id", flat=True)) == [cli_dest.pk]
+    assert Evento.objects.filter(pk=evento.pk, causa=causa).exists()
+    assert CeldaTablero.objects.filter(pk=celda.pk, causa=causa).exists()
+
+
+def test_reasignar_causas_a_estudio_omite_duplicadas_y_mismo_estudio() -> None:
+    est_origen = EstudioFactory(slug="origen-dup")
+    est_destino = EstudioFactory(slug="destino-dup")
+    sistema = SistemaExterno.objects.create(codigo="ext-dup", nombre="Externo Dup")
+
+    c_misma = Causa.objects.create(estudio=est_destino, numero="M-1/2026")
+    c_dup_origen = Causa.objects.create(
+        estudio=est_origen,
+        sistema=sistema,
+        referencia_externa="REF-DUP",
+        numero="D-1/2026",
+    )
+    Causa.objects.create(
+        estudio=est_destino,
+        sistema=sistema,
+        referencia_externa="REF-DUP",
+        numero="D-1/2026",
+    )
+    c_ok = Causa.objects.create(
+        estudio=est_origen,
+        sistema=sistema,
+        referencia_externa="REF-OK",
+        numero="OK-1/2026",
+    )
+
+    resultado = reasignar_causas_a_estudio([c_misma, c_dup_origen, c_ok], est_destino)
+
+    assert resultado == {
+        "reasignadas": 1,
+        "omitidas_mismo_estudio": 1,
+        "omitidas_duplicadas": 1,
+    }
+    c_dup_origen.refresh_from_db()
+    c_ok.refresh_from_db()
+    assert c_dup_origen.estudio == est_origen
+    assert c_ok.estudio == est_destino
+
+
+def test_espejar_causa_externa_migra_huerfana_desde_estudio_por_defecto() -> None:
+    est_defecto = Estudio.obtener_por_defecto()
+    est_destino = EstudioFactory(slug="estudio-migra")
+    abogado = UserFactory(estudio=est_destino)
+    sistema = SistemaExterno.objects.create(codigo="ext-migra", nombre="Externo Migra")
+
+    datos = DatosCausaExterna(
+        referencia_externa="EXP-100",
+        numero="FCR 100/2026",
+        caratula="Original sin cuenta",
+        juzgado_nombre="Juzgado 1",
+        secretaria_nombre="Secretaría A",
+        identificadores_cuenta=("20999888777",),
+    )
+
+    huerfana = espejar_causa_externa(sistema, datos)
+    assert huerfana.estudio == est_defecto
+    assert not huerfana.usuarios.exists()
+
+    CuentaExterna.objects.create(
+        usuario=abogado,
+        sistema=sistema,
+        identificador="20999888777",
+    )
+
+    datos_actualizados = DatosCausaExterna(
+        referencia_externa="EXP-100",
+        numero="FCR 100/2026",
+        caratula="Actualizado con cuenta",
+        juzgado_nombre="Juzgado 1",
+        secretaria_nombre="Secretaría A",
+        identificadores_cuenta=("20999888777",),
+    )
+    migrada = espejar_causa_externa(sistema, datos_actualizados)
+
+    assert migrada.pk == huerfana.pk
+    assert migrada.estudio == est_destino
+    assert migrada.caratula == "Actualizado con cuenta"
+    assert migrada.usuarios.filter(usuario=abogado).exists()
+    assert (
+        Causa.objects.filter(sistema=sistema, referencia_externa="EXP-100").count() == 1
+    )
+
+
+def test_espejar_causa_externa_sin_cuenta_respeta_estudio_asignado() -> None:
+    est_destino = EstudioFactory(slug="estudio-asignado")
+    sistema = SistemaExterno.objects.create(codigo="ext-asig", nombre="Externo Asig")
+
+    datos = DatosCausaExterna(
+        referencia_externa="EXP-200",
+        numero="FCR 200/2026",
+        caratula="Inicial",
+        identificadores_cuenta=("20111222333",),
+    )
+    causa = espejar_causa_externa(sistema, datos)
+    reasignar_causas_a_estudio([causa], est_destino)
+
+    datos_sync = DatosCausaExterna(
+        referencia_externa="EXP-200",
+        numero="FCR 200/2026",
+        caratula="Sincronizada luego",
+        identificadores_cuenta=("20111222333",),
+    )
+    actualizada = espejar_causa_externa(sistema, datos_sync)
+
+    assert actualizada.pk == causa.pk
+    assert actualizada.estudio == est_destino
+    assert actualizada.caratula == "Sincronizada luego"
+    assert (
+        Causa.objects.filter(sistema=sistema, referencia_externa="EXP-200").count() == 1
+    )

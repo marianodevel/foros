@@ -10,12 +10,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from django.db import transaction
+
 from foros.contactos.constants import TipoContacto
 from foros.contactos.models import Contacto
 from foros.contactos.models import Secretaria
 from foros.users.models import Estudio
 
 from .models import Causa
+from .models import CausaContacto
 from .models import CausaUsuario
 from .models import CuentaExterna
 from .models import SistemaExterno
@@ -23,6 +26,8 @@ from .sistemas import DatosCausaExterna
 from .sistemas import obtener_proveedor
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from foros.siped.models import Expediente
 
 CODIGO_SIPED = "siped"
@@ -83,6 +88,136 @@ def _organismo(nombre: str | None, *, estudio: Estudio) -> Contacto | None:
     return contacto
 
 
+def _remapar_contacto(
+    contacto: Contacto | None,
+    *,
+    estudio_destino: Estudio,
+) -> Contacto | None:
+    if contacto is None:
+        return None
+    if contacto.estudio_id == estudio_destino.pk:
+        return contacto
+    remapeado, _ = Contacto.objects.get_or_create(
+        estudio=estudio_destino,
+        tipo=contacto.tipo,
+        nombre=contacto.nombre,
+    )
+    return remapeado
+
+
+def reasignar_causas_a_estudio(
+    causas: Iterable[Causa],
+    estudio_destino: Estudio,
+) -> dict[str, int]:
+    """Reasigna causas al estudio destino preservando el aislamiento entre estudios."""
+    pks = list({causa.pk for causa in causas})
+    resultado = {
+        "reasignadas": 0,
+        "omitidas_mismo_estudio": 0,
+        "omitidas_duplicadas": 0,
+    }
+    if not pks:
+        return resultado
+
+    with transaction.atomic():
+        registros = list(
+            Causa.objects.select_related(
+                "juzgado",
+                "secretaria",
+                "organismo",
+                "sistema",
+            )
+            .filter(pk__in=pks)
+            .order_by("pk"),
+        )
+        for causa in registros:
+            if causa.estudio_id == estudio_destino.pk:
+                resultado["omitidas_mismo_estudio"] += 1
+                continue
+            if (
+                causa.sistema_id is not None
+                and Causa.objects.filter(
+                    estudio=estudio_destino,
+                    sistema_id=causa.sistema_id,
+                    referencia_externa=causa.referencia_externa,
+                )
+                .exclude(pk=causa.pk)
+                .exists()
+            ):
+                resultado["omitidas_duplicadas"] += 1
+                continue
+
+            juzgado = _remapar_contacto(causa.juzgado, estudio_destino=estudio_destino)
+            if causa.secretaria_id and juzgado is not None:
+                if causa.secretaria.juzgado_id == juzgado.pk:
+                    secretaria = causa.secretaria
+                else:
+                    secretaria = _secretaria(juzgado, causa.secretaria.nombre)
+            else:
+                secretaria = None
+            organismo = _remapar_contacto(
+                causa.organismo,
+                estudio_destino=estudio_destino,
+            )
+
+            CausaUsuario.objects.filter(causa=causa).exclude(
+                usuario__estudio_id=estudio_destino.pk,
+            ).delete()
+            CausaContacto.objects.filter(causa=causa).exclude(
+                contacto__estudio_id=estudio_destino.pk,
+            ).delete()
+
+            causa.estudio = estudio_destino
+            causa.juzgado = juzgado
+            causa.secretaria = secretaria
+            causa.organismo = organismo
+            causa.save(
+                update_fields=[
+                    "estudio",
+                    "juzgado",
+                    "secretaria",
+                    "organismo",
+                    "actualizado",
+                ],
+            )
+            resultado["reasignadas"] += 1
+
+    return resultado
+
+
+def _migrar_huerfana_desde_defecto(
+    sistema: SistemaExterno,
+    referencia_externa: str,
+    estudio_destino: Estudio,
+) -> None:
+    estudio_defecto = Estudio.obtener_por_defecto()
+    if estudio_destino.pk == estudio_defecto.pk:
+        return
+    if Causa.objects.filter(
+        estudio=estudio_destino,
+        sistema=sistema,
+        referencia_externa=referencia_externa,
+    ).exists():
+        return
+
+    huerfana = (
+        Causa.objects.filter(
+            estudio=estudio_defecto,
+            sistema=sistema,
+            referencia_externa=referencia_externa,
+            notas="",
+            usuarios__isnull=True,
+            contactos__isnull=True,
+            eventos__isnull=True,
+            celdas_tablero__isnull=True,
+        )
+        .order_by("pk")
+        .first()
+    )
+    if huerfana is not None:
+        reasignar_causas_a_estudio([huerfana], estudio_destino)
+
+
 def espejar_causa_externa(
     sistema: SistemaExterno,
     datos: DatosCausaExterna,
@@ -104,9 +239,24 @@ def espejar_causa_externa(
         )
 
     if estudio is None:
-        estudio = (
-            cuentas[0].usuario.estudio if cuentas else Estudio.obtener_por_defecto()
-        )
+        if cuentas:
+            estudio = cuentas[0].usuario.estudio
+        else:
+            existentes = list(
+                Causa.objects.filter(
+                    sistema=sistema,
+                    referencia_externa=datos.referencia_externa,
+                )
+                .select_related("estudio")
+                .order_by("pk")[:2],
+            )
+            estudio = (
+                existentes[0].estudio
+                if len(existentes) == 1
+                else Estudio.obtener_por_defecto()
+            )
+
+    _migrar_huerfana_desde_defecto(sistema, datos.referencia_externa, estudio)
 
     juzgado = _juzgado(datos.juzgado_nombre, estudio=estudio)
     secretaria = _secretaria(juzgado, datos.secretaria_nombre)

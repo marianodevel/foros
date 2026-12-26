@@ -23,6 +23,12 @@ urlpatterns = [
         name="estudio_cambiar_estado",
     ),
     path("usuarios/", views_sistema.usuarios_lista, name="usuarios_lista"),
+    path("causas/", views_sistema.causas_lista, name="causas_lista"),
+    path(
+        "causas/reasignar/",
+        views_sistema.causas_reasignar,
+        name="causas_reasignar",
+    ),
     path("usuarios/nuevo/", views_sistema.usuario_crear, name="usuario_crear"),
     path(
         "usuarios/purgar-clientes/",
