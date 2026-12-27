@@ -1,0 +1,67 @@
+{
+  "results": [
+    {
+      "fallo_id": "TSJI-20260417020035-DEMO0001",
+      "rank": 1,
+      "search_in": "doctrinas",
+      "match_source": "doctrina",
+      "matched_texto": "El amparo es una vía excepcional y residual, improcedente para resolver cuestiones complejas que requieren debate amplio.",
+      "objeto_texto": "Acción de amparo promovida contra el Estado provincial por cuestión constitucional (ejemplo anonimizado).",
+      "metadata": {
+        "fallo_id": "TSJI-20260417020035-DEMO0001",
+        "tribunal": "TRIBUNAL SUPERIOR DE JUSTICIA",
+        "materia": "Administrativo/Constitucional",
+        "voces": ["AMPARO", "VIA EXCEPCIONAL"],
+        "caratula": "A. B. c/ Provincia de Santa Cruz s/ amparo",
+        "fecha": "2026-04-17",
+        "expediente": "1001/2026",
+        "protocolo": "DATO_1",
+        "tomo_reg_folio": "XXV-100-001/010",
+        "genero": false
+      },
+      "doctrinas": [
+        "El amparo es una vía excepcional y residual."
+      ],
+      "sumarios": [],
+      "texto_completo": "Texto completo anonimizado del fallo de prueba con PDF disponible.",
+      "has_pdf": true
+    },
+    {
+      "fallo_id": "TSJI-20260417020035-DEMO0002",
+      "rank": 2,
+      "search_in": "doctrinas",
+      "match_source": "doctrina",
+      "matched_texto": "Texto coincidente de respaldo cuando no hay objeto_texto.",
+      "objeto_texto": "",
+      "metadata": {
+        "fallo_id": "TSJI-20260417020035-DEMO0002",
+        "tribunal": "CAMARA DE APELACIONES EN LO CIVIL DE LA 2º CIRCUNSCRIPCION",
+        "materia": "Civil y Comercial",
+        "voces": ["MEDIDA CAUTELAR"],
+        "caratula": "C. D. c/ E. F. s/ sumarísimo",
+        "fecha": "2026-03-10",
+        "expediente": "1002/2026",
+        "protocolo": null,
+        "tomo_reg_folio": "CVIII-200-011/015",
+        "genero": false
+      },
+      "doctrinas": [],
+      "sumarios": [],
+      "texto_completo": "Texto completo anonimizado del fallo sin PDF.",
+      "has_pdf": false
+    }
+  ],
+  "total": 2,
+  "query": "amparo",
+  "search_in": "doctrinas",
+  "search_mode": "hybrid",
+  "applied_filters": {
+    "caratula": null,
+    "expediente": null,
+    "tribunales": [],
+    "materias": [],
+    "fecha_desde": null,
+    "fecha_hasta": null,
+    "genero": false
+  }
+}

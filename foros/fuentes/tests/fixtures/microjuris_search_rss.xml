@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xmlns:dc="http://purl.org/dc/elements/1.1/"
+  xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>AL DÍA | ARGENTINA</title>
+    <link>https://aldiaargentina.microjuris.com</link>
+    <description></description>
+    <item>
+      <title>Acción de amparo y legitimación activa (ejemplo anonimizado)</title>
+      <link>https://aldiaargentina.microjuris.com/2026/12/22/ejemplo-amparo/</link>
+      <dc:creator><![CDATA[Redacción Al Día]]></dc:creator>
+      <pubDate>Tue, 22 Dec 2026 12:00:00 +0000</pubDate>
+      <category><![CDATA[DOCTRINA]]></category>
+      <category><![CDATA[FALLOS]]></category>
+      <guid isPermaLink="false">https://aldiaargentina.microjuris.com/?p=90001</guid>
+      <description><![CDATA[<p>Análisis de la <strong>legitimación activa</strong> en acciones de amparo.</p>]]></description>
+      <content:encoded><![CDATA[<p>Texto abierto publicado en el feed RSS de ejemplo.</p>]]></content:encoded>
+      <post-id xmlns="com-wordpress:feed-additions:1">90001</post-id>
+    </item>
+    <item>
+      <title>Novedades normativas de diciembre 2026</title>
+      <link>https://aldiaargentina.microjuris.com/2026/12/23/novedades-2026/</link>
+      <dc:creator><![CDATA[Editorial]]></dc:creator>
+      <pubDate>Wed, 23 Dec 2026 12:00:00 +0000</pubDate>
+      <category><![CDATA[LEGISLACION]]></category>
+      <guid isPermaLink="false">https://aldiaargentina.microjuris.com/?p=90002</guid>
+      <description><![CDATA[<p>Resumen semanal de publicaciones oficiales.</p>]]></description>
+    </item>
+  </channel>
+</rss>
