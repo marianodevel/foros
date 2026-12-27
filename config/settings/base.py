@@ -13,7 +13,7 @@ APPS_DIR = BASE_DIR / "foros"
 env = environ.Env()
 
 READ_DOT_ENV_FILE = env.bool("DJANGO_READ_DOT_ENV_FILE", default=False)
-if READ_DOT_ENV_FILE:
+if READ_DOT_ENV_FILE and (BASE_DIR / ".env").is_file():
     # OS environment variables take precedence over variables from .env
     env.read_env(str(BASE_DIR / ".env"))
 
@@ -69,6 +69,7 @@ DJANGO_APPS = [
     "django.contrib.staticfiles",
     # "django.contrib.humanize", # Handy template tags
     "django.contrib.admin",
+    "django.contrib.postgres",
     "django.forms",
 ]
 THIRD_PARTY_APPS = [
@@ -92,6 +93,7 @@ LOCAL_APPS = [
     "foros.agenda.apps.AgendaConfig",
     "foros.siped.apps.SipedConfig",
     "foros.pjn.apps.PjnConfig",
+    "foros.fuentes.apps.FuentesConfig",
     # Your stuff: custom apps go here
 ]
 # https://docs.djangoproject.com/en/dev/ref/settings/#installed-apps
@@ -333,6 +335,14 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(minute="*/15"),
         "options": {"expires": 10 * 60},
     },
+    "fuentes-infoleg-semanal": {
+        "task": "fuentes.actualizar_infoleg",
+        "schedule": crontab(day_of_week="sunday", hour=4, minute=0),
+    },
+    "fuentes-datos-jus-semanal": {
+        "task": "fuentes.actualizar_datos_jus",
+        "schedule": crontab(day_of_week="sunday", hour=4, minute=30),
+    },
 }
 # https://docs.celeryq.dev/en/stable/userguide/configuration.html#worker-send-task-events
 CELERY_WORKER_SEND_TASK_EVENTS = True
@@ -397,5 +407,27 @@ SPECTACULAR_SETTINGS = {
     "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAdminUser"],
     "SCHEMA_PATH_PREFIX": "/api/",
 }
+# Fuentes jurídicas
+# ------------------------------------------------------------------------------
+JURIDICA_API_KEY = env("JURIDICA_API_KEY", default="")
+JURIDICA_API_URL = env("JURIDICA_API_URL", default="https://juridica.ar/api/v1/search")
+LEGALIZE_API_KEY = env("LEGALIZE_API_KEY", default="")
+LEGALIZE_API_BASE_URL = env(
+    "LEGALIZE_API_BASE_URL",
+    default="https://legalize.dev/api/v1/ar",
+)
+MICROJURIS_RSS_URL = env(
+    "MICROJURIS_RSS_URL",
+    default="https://aldiaargentina.microjuris.com/",
+)
+INFOLEG_ZIP_URL = env("INFOLEG_ZIP_URL", default="")
+DATOS_JUS_CSV_URL = env("DATOS_JUS_CSV_URL", default="")
+TSJ_SC_API_URL = env(
+    "TSJ_SC_API_URL",
+    default="https://api.tsj-sc.inteligencialegal.com.ar/hybridSearch",
+)
+FUENTES_MODELOS_CITABLES = ["core.causa"]
+FUENTES_VERIFICADOR_PERMISOS = "foros.core.permisos.puede_acceder_objeto_citable"
+FUENTES_CONSULTOR_OBJETOS_CITABLES = "foros.core.permisos.objetos_citables_accesibles"
 # Your stuff...
 # ------------------------------------------------------------------------------

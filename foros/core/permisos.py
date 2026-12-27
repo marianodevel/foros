@@ -115,6 +115,52 @@ def puede_autorizar_clientes(usuario: User | AnonymousUser) -> bool:
     return tiene_permiso(usuario, PermisoEstudio.CAUSAS_AUTORIZAR_CLIENTES.value)
 
 
+def puede_acceder_objeto_citable(
+    usuario: User | AnonymousUser,
+    objeto: object,
+    accion: str = "ver",
+) -> bool:
+    """Verifica si un usuario puede ver o modificar citas sobre un objeto."""
+    if (
+        not usuario.is_authenticated
+        or not usuario.is_active
+        or usuario.es_cliente
+        or usuario.esta_expirado
+    ):
+        return False
+    if isinstance(objeto, Causa):
+        if accion in ("crear", "editar", "eliminar") and not tiene_permiso(
+            usuario,
+            PermisoEstudio.CAUSAS_EDITAR.value,
+        ):
+            return False
+        return mis_causas(usuario).filter(pk=objeto.pk).exists()
+    return False
+
+
+def objetos_citables_accesibles(
+    usuario: User | AnonymousUser,
+    model_class,
+    accion: str = "ver",
+):
+    """Devuelve el queryset de objetos citables accesibles para el usuario."""
+    if (
+        not usuario.is_authenticated
+        or not usuario.is_active
+        or usuario.es_cliente
+        or usuario.esta_expirado
+    ):
+        return model_class.objects.none()
+    if model_class is Causa:
+        if accion in ("crear", "editar", "eliminar") and not tiene_permiso(
+            usuario,
+            PermisoEstudio.CAUSAS_EDITAR.value,
+        ):
+            return Causa.objects.none()
+        return mis_causas(usuario)
+    return model_class.objects.none()
+
+
 _ACCION_POR_METODO_HTTP: dict[str, str] = {
     "GET": "ver",
     "HEAD": "ver",
