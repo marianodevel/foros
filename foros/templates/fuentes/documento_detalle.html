@@ -1,0 +1,183 @@
+{% extends "base_app.html" %}
+
+{% block title %}{{ documento.titulo|truncatechars:60|default:"Documento jurídico" }} — foros{% endblock title %}
+
+{% block content %}
+  <nav aria-label="Ruta de navegación" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+      <li class="breadcrumb-item">
+        <a href="{% url 'fuentes:buscar' %}{% if causa_param %}?causa={{ causa_param|urlencode }}{% endif %}"
+           class="text-decoration-none">Fuentes</a>
+      </li>
+      <li class="breadcrumb-item active" aria-current="page">Documento #{{ documento.pk }}</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <span class="badge bg-body-secondary text-body border font-mono-data">
+          {% if fuente_info %}{{ fuente_info.nombre }}{% else %}{{ documento.fuente }}{% endif %}
+        </span>
+        {% if documento.tipo %}
+          <span class="badge badge-nord-info">{{ documento.tipo }}</span>
+        {% endif %}
+        {% if documento.fecha %}
+          <span class="small text-body-secondary font-mono-data tabular-nums">{{ documento.fecha|date:"d/m/Y" }}</span>
+        {% endif %}
+      </div>
+      <h1 class="h3 mb-1">{{ documento.titulo|default:"(Sin título)" }}</h1>
+      {% if documento.organismo %}
+        <div class="text-body-secondary small">{{ documento.organismo }}</div>
+      {% endif %}
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if causa_preseleccionada_obj %}
+        <a class="btn btn-outline-primary btn-sm"
+           href="{% url 'core:causa_detalle' causa_preseleccionada_obj.pk %}#citas">
+          Volver a la causa
+        </a>
+      {% endif %}
+      {% if documento.url %}
+        <a class="btn btn-outline-primary btn-sm"
+           href="{{ documento.url }}"
+           target="_blank"
+           rel="noopener noreferrer">
+          <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Ver en la fuente
+        </a>
+      {% endif %}
+      <a class="btn btn-outline-secondary btn-sm"
+         href="{% url 'fuentes:buscar' %}{% if causa_param %}?causa={{ causa_param|urlencode }}{% endif %}">
+        Volver a buscar
+      </a>
+    </div>
+  </div>
+
+  {% if destinos_citables %}
+    <section class="card mb-4" aria-label="Citar en una causa">
+      <div class="card-body">
+        <h2 class="h6 mb-1">Citar este documento en una causa</h2>
+        <p class="small text-body-secondary mb-3">
+          Al citar se guarda una copia del título, texto y enlace en la causa elegida.
+        </p>
+        <form method="post" action="{% url 'fuentes:cita_crear' %}" class="row g-2 align-items-end">
+          {% csrf_token %}
+          <input type="hidden" name="documento" value="{{ documento.pk }}" />
+          <input type="hidden" name="modelo" value="core.causa" />
+          <input type="hidden"
+                 name="next"
+                 value="{% if causa_preseleccionada_obj %}{% url 'core:causa_detalle' causa_preseleccionada_obj.pk %}#citas{% else %}{{ request.get_full_path }}{% endif %}" />
+          {% if destinos_citables|length > 8 %}
+            <div class="col-12 col-md-4">
+              <label for="filtro-causa-citar" class="form-label small fw-medium mb-1">Filtrar causas</label>
+              <input type="search"
+                     class="form-control form-control-sm"
+                     id="filtro-causa-citar"
+                     placeholder="Número o carátula..."
+                     autocomplete="off" />
+            </div>
+          {% endif %}
+          <div class="{% if destinos_citables|length > 8 %}col-12 col-md-5{% else %}col-12 col-md-8{% endif %}">
+            <label for="id_object_id" class="form-label small fw-medium mb-1">Causa asignada</label>
+            <select class="form-select form-select-sm" id="id_object_id" name="object_id" required>
+              <option value="">Seleccioná una causa...</option>
+              {% for modelo, obj in destinos_citables %}
+                <option value="{{ obj.pk }}"
+                        {% if causa_preseleccionada and causa_preseleccionada.0 == modelo and causa_preseleccionada.1 == obj.pk|stringformat:"s" %}selected{% endif %}>
+                  {{ obj }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 col-md-3">
+            <button type="submit" class="btn btn-primary btn-sm w-100">
+              <i class="bi bi-bookmark-plus me-1" aria-hidden="true"></i>Registrar cita
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="card mb-4" aria-label="Contenido del documento">
+    <div class="card-body">
+      {% if error_texto_completo %}
+        <div class="alert alert-warning small" role="alert">
+          <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+          No se pudo obtener el texto completo en este momento: {{ error_texto_completo }}
+        </div>
+      {% endif %}
+      {% if documento.resumen %}
+        <h2 class="h6 text-body-secondary mb-2">Resumen</h2>
+        <p class="fuentes-doc-texto mb-4">{{ documento.resumen|linebreaksbr }}</p>
+      {% endif %}
+
+      <h2 class="h6 text-body-secondary mb-2">Texto completo</h2>
+      {% if documento.texto %}
+        <div class="small fuentes-doc-texto">{{ documento.texto|linebreaksbr }}</div>
+      {% else %}
+        <p class="text-body-secondary small mb-0">
+          Esta fuente no proveyó texto completo; consultá el resumen o el enlace original.
+        </p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if datos_formateados %}
+    <section class="card" aria-label="Metadatos adicionales">
+      <div class="card-body">
+        <h2 class="h6 text-body-secondary mb-2">Datos adicionales</h2>
+        <dl class="row mb-0 small">
+          {% for item in datos_formateados %}
+            <dt class="col-sm-3 text-body-secondary">{{ item.etiqueta }}</dt>
+            <dd class="col-sm-9 mb-2">
+              {% if item.tipo == 'lista' %}
+                <div class="d-flex flex-wrap gap-1">
+                  {% for v in item.valor %}
+                    <span class="badge bg-body-secondary text-body border fw-normal">{{ v }}</span>
+                  {% endfor %}
+                </div>
+              {% elif item.tipo == 'url' %}
+                <a href="{{ item.valor }}" target="_blank" rel="noopener noreferrer" class="text-break">
+                  {{ item.valor }} <i class="bi bi-box-arrow-up-right ms-1" aria-hidden="true"></i>
+                </a>
+              {% else %}
+                {{ item.valor }}
+              {% endif %}
+            </dd>
+          {% endfor %}
+        </dl>
+      </div>
+    </section>
+  {% endif %}
+{% endblock content %}
+
+{% block inline_javascript %}
+  {% if destinos_citables|length > 8 %}
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const filtro = document.getElementById("filtro-causa-citar");
+        const selectEl = document.getElementById("id_object_id");
+        if (!filtro || !selectEl) return;
+        const norm = window.forosNormalizarTexto || ((t) => (t || "").toLowerCase());
+        const base = Array.from(selectEl.options).slice(1).map((opt) => ({
+          value: opt.value,
+          text: opt.text,
+          norm: norm(opt.text),
+        }));
+        filtro.addEventListener("input", () => {
+          const q = norm(filtro.value.trim());
+          const actual = selectEl.value;
+          selectEl.length = 1;
+          base.forEach((op) => {
+            if (!q || op.norm.includes(q)) {
+              const el = new Option(op.text, op.value);
+              if (op.value === actual) el.selected = true;
+              selectEl.add(el);
+            }
+          });
+        });
+      });
+    </script>
+  {% endif %}
+{% endblock inline_javascript %}

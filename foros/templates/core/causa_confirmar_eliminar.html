@@ -18,13 +18,14 @@
     </div>
     <div class="card-body">
       <p>¿Confirmás que querés eliminar la causa <strong>{{ objeto }}</strong>? Esta acción no se puede deshacer.</p>
-      {% if total_eventos or total_celdas or total_contactos %}
+      {% if total_eventos or total_celdas or total_contactos or total_citas %}
         <div class="alert alert-warning small" role="alert">
           <strong>También se eliminarán los registros asociados:</strong>
           <ul class="mb-0 mt-1">
             {% if total_eventos %}<li>{{ total_eventos }} evento{{ total_eventos|pluralize:"s" }} en la agenda</li>{% endif %}
             {% if total_celdas %}<li>{{ total_celdas }} pendiente{{ total_celdas|pluralize:"s" }} del tablero</li>{% endif %}
             {% if total_contactos %}<li>{{ total_contactos }} vínculo{{ total_contactos|pluralize:"s" }} de contactos</li>{% endif %}
+            {% if total_citas %}<li>{{ total_citas }} cita{{ total_citas|pluralize:"s" }} jurídica{{ total_citas|pluralize:"s" }}</li>{% endif %}
           </ul>
         </div>
       {% endif %}

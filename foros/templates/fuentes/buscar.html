@@ -1,0 +1,230 @@
+{% extends "base_app.html" %}
+
+{% block title %}Fuentes jurídicas — foros{% endblock title %}
+
+{% block content %}
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 mb-1">Fuentes jurídicas</h1>
+      <p class="text-body-secondary small mb-0">
+        Por defecto la búsqueda es <strong>solo local</strong> (InfoLEG, Datos Justicia y resultados guardados).
+        Ninguna consulta sale a terceros salvo que elijas una fuente en vivo.
+      </p>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm flex-shrink-0 align-self-start align-self-md-center"
+       href="{% url 'fuentes:catalogo' %}">
+      <i class="bi bi-journal-bookmark me-1" aria-hidden="true"></i>Ver catálogo completo
+    </a>
+  </div>
+
+  {% if causa_preseleccionada_obj %}
+    <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 small"
+         role="status">
+      <div>
+        <i class="bi bi-bookmark-plus me-1" aria-hidden="true"></i>
+        Citando en causa <strong>{{ causa_preseleccionada_obj }}</strong>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary btn-sm"
+           href="{% url 'core:causa_detalle' causa_preseleccionada_obj.pk %}#citas">Volver a la causa</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'fuentes:buscar' %}">Cambiar causa</a>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <form method="get"
+            action="{% url 'fuentes:buscar' %}"
+            hx-get="{% url 'fuentes:buscar' %}"
+            hx-target="#resultados-fuentes"
+            hx-swap="innerHTML"
+            hx-push-url="true"
+            hx-indicator="#busqueda-indicador"
+            role="search"
+            class="row g-2 align-items-end">
+        {% if causa_param %}
+          <input type="hidden" name="causa" value="{{ causa_param }}" />
+        {% endif %}
+        <div class="col-12 col-md-5 col-xl-4">
+          <label for="id_q" class="form-label small fw-medium mb-1">Términos de búsqueda</label>
+          <input type="search"
+                 class="form-control form-control-sm"
+                 id="id_q"
+                 name="q"
+                 value="{{ q }}"
+                 placeholder="Ej.: consumidor, amparo, despido..."
+                 maxlength="200"
+                 autocomplete="off" />
+        </div>
+        <div class="col-12 col-md-5 col-xl-4">
+          <label for="id_fuente" class="form-label small fw-medium mb-1">Fuente</label>
+          <select class="form-select form-select-sm" id="id_fuente" name="fuente">
+            <option value="" {% if not fuente_seleccionada %}selected{% endif %}>
+              Locales (sin terceros)
+            </option>
+            <optgroup label="Ingesta y consulta en vivo">
+              {% for f in fuentes_buscables %}
+                <option value="{{ f.clave }}"
+                        {% if fuente_seleccionada == f.clave %}selected{% endif %}>
+                  {{ f.nombre }} ({% if f.modo == 'en_vivo' %}en vivo{% else %}local{% endif %}{% if f.clave in fuentes_sin_clave %} · falta clave{% endif %})
+                </option>
+              {% endfor %}
+            </optgroup>
+            <optgroup label="Solo enlace externo">
+              {% for f in fuentes_enlace %}
+                <option value="{{ f.clave }}"
+                        {% if fuente_seleccionada == f.clave %}selected{% endif %}>
+                  {{ f.nombre }} (enlace)
+                </option>
+              {% endfor %}
+            </optgroup>
+          </select>
+        </div>
+        <div class="col-4 col-md-2 col-xl-1">
+          <label for="id_limite" class="form-label small fw-medium mb-1">Límite</label>
+          <input type="number"
+                 class="form-control form-control-sm font-mono-data"
+                 id="id_limite"
+                 name="limite"
+                 value="{{ limite }}"
+                 min="1"
+                 max="25" />
+        </div>
+        <div class="col-8 col-md-12 col-xl-3 d-flex justify-content-end gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1 flex-md-grow-0 flex-xl-grow-1 text-nowrap">
+            <i class="bi bi-search me-1" aria-hidden="true"></i>Buscar
+          </button>
+          {% if q or fuente_seleccionada %}
+            <a class="btn btn-outline-secondary btn-sm text-nowrap"
+               href="{% url 'fuentes:buscar' %}{% if causa_param %}?causa={{ causa_param|urlencode }}{% endif %}"
+               title="Limpiar filtros">
+              Limpiar
+            </a>
+          {% endif %}
+        </div>
+      </form>
+      <div id="busqueda-indicador"
+           class="htmx-indicator small text-body-secondary mt-2"
+           role="status"
+           aria-live="polite">
+        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Consultando fuente...
+      </div>
+    </div>
+  </div>
+
+  <div id="resultados-fuentes">
+    {% include "fuentes/_resultados.html" %}
+  </div>
+{% endblock content %}
+
+{% block modal %}
+  {% if destinos_citables and not causa_preseleccionada_obj %}
+    <div class="modal fade"
+         id="modal-citar-fuente"
+         tabindex="-1"
+         aria-labelledby="modal-citar-fuente-titulo"
+         aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <form method="post" action="{% url 'fuentes:cita_crear' %}">
+            {% csrf_token %}
+            <input type="hidden" name="documento" id="modal-citar-doc-id" value="" />
+            <input type="hidden" name="modelo" value="core.causa" />
+            <input type="hidden" name="next" id="modal-citar-next" value="{{ request.get_full_path }}" />
+            <div class="modal-header">
+              <h2 class="modal-title h5" id="modal-citar-fuente-titulo">Citar en una causa</h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+              <p class="small text-body-secondary mb-3" id="modal-citar-doc-titulo"></p>
+              {% if destinos_citables|length > 8 %}
+                <div class="mb-2">
+                  <label for="modal-citar-filtro" class="form-label small fw-medium mb-1">Filtrar causas</label>
+                  <input type="search"
+                         class="form-control form-control-sm"
+                         id="modal-citar-filtro"
+                         placeholder="Buscar por número o carátula..."
+                         autocomplete="off" />
+                </div>
+              {% endif %}
+              <div>
+                <label for="modal-citar-causa" class="form-label small fw-medium mb-1">Causa asignada</label>
+                <select class="form-select form-select-sm"
+                        id="modal-citar-causa"
+                        name="object_id"
+                        required>
+                  <option value="">Seleccioná una causa...</option>
+                  {% for modelo, obj in destinos_citables %}
+                    <option value="{{ obj.pk }}">{{ obj }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <p class="small text-body-secondary mt-2 mb-0">
+                Se guarda una copia del título, texto y enlace en la causa elegida.
+              </p>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+              <button type="submit" class="btn btn-primary btn-sm">
+                <i class="bi bi-bookmark-plus me-1" aria-hidden="true"></i>Registrar cita
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+{% endblock modal %}
+
+{% block inline_javascript %}
+  {% if destinos_citables and not causa_preseleccionada_obj %}
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const modalEl = document.getElementById("modal-citar-fuente");
+        if (!modalEl) return;
+        const docIdInput = document.getElementById("modal-citar-doc-id");
+        const docTituloEl = document.getElementById("modal-citar-doc-titulo");
+        const nextInput = document.getElementById("modal-citar-next");
+        const filtroInput = document.getElementById("modal-citar-filtro");
+        const selectEl = document.getElementById("modal-citar-causa");
+        const opcionesBase = selectEl
+          ? Array.from(selectEl.options).slice(1).map((opt) => ({
+              value: opt.value,
+              text: opt.text,
+              norm: (window.forosNormalizarTexto || ((t) => (t || "").toLowerCase()))(opt.text),
+            }))
+          : [];
+
+        modalEl.addEventListener("show.bs.modal", (event) => {
+          const btn = event.relatedTarget;
+          if (!btn) return;
+          if (docIdInput) docIdInput.value = btn.getAttribute("data-doc-id") || "";
+          if (docTituloEl) docTituloEl.textContent = btn.getAttribute("data-doc-titulo") || "";
+          if (nextInput) nextInput.value = window.location.pathname + window.location.search;
+          if (filtroInput) {
+            filtroInput.value = "";
+            filtroInput.dispatchEvent(new Event("input"));
+          }
+          if (selectEl) selectEl.value = "";
+        });
+
+        if (filtroInput && selectEl) {
+          const norm = window.forosNormalizarTexto || ((t) => (t || "").toLowerCase());
+          filtroInput.addEventListener("input", () => {
+            const q = norm(filtroInput.value.trim());
+            const actual = selectEl.value;
+            selectEl.length = 1;
+            opcionesBase.forEach((op) => {
+              if (!q || op.norm.includes(q)) {
+                const el = new Option(op.text, op.value);
+                if (op.value === actual) el.selected = true;
+                selectEl.add(el);
+              }
+            });
+          });
+        }
+      });
+    </script>
+  {% endif %}
+{% endblock inline_javascript %}

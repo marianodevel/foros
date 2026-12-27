@@ -26,6 +26,7 @@ urlpatterns = [
     path("contactos/", include("foros.contactos.urls", namespace="contactos")),
     path("siped/", include("foros.siped.urls", namespace="siped")),
     path("pjn/", include("foros.pjn.urls", namespace="pjn")),
+    path("fuentes/", include("foros.fuentes.urls", namespace="fuentes")),
     # Django Admin, use {% url 'admin:index' %}
     path(settings.ADMIN_URL, admin.site.urls),
     # User management
@@ -45,6 +46,7 @@ if settings.DEBUG:
 # API URLS
 urlpatterns += [
     # API base url
+    path("api/fuentes/", include("foros.fuentes.api.urls")),
     path("api/", include("config.api_router")),
     # DRF auth token
     path("api/auth-token/", obtain_auth_token, name="obtain_auth_token"),

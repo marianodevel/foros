@@ -1,0 +1,86 @@
+{% extends "base_app.html" %}
+
+{% block title %}Catálogo de fuentes jurídicas — foros{% endblock title %}
+
+{% block content %}
+  <nav aria-label="Ruta de navegación" class="mb-2">
+    <ol class="breadcrumb small mb-0">
+      <li class="breadcrumb-item">
+        <a href="{% url 'fuentes:buscar' %}" class="text-decoration-none">Fuentes</a>
+      </li>
+      <li class="breadcrumb-item active" aria-current="page">Catálogo</li>
+    </ol>
+  </nav>
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h1 class="h3 mb-1">Catálogo de fuentes jurídicas</h1>
+      <div class="d-flex flex-wrap gap-2 small">
+        <span class="badge badge-nord-exito tabular-nums">{{ conteo_modos.ingesta }} ingesta</span>
+        <span class="badge badge-nord-info tabular-nums">{{ conteo_modos.en_vivo }} en vivo</span>
+        <span class="badge bg-body-secondary text-body border tabular-nums">{{ conteo_modos.enlace }} enlace</span>
+      </div>
+    </div>
+    <a class="btn btn-primary btn-sm" href="{% url 'fuentes:buscar' %}">
+      <i class="bi bi-search me-1" aria-hidden="true"></i>Ir al buscador
+    </a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">Fuente</th>
+          <th scope="col">Jurisdicción</th>
+          <th scope="col">Modo</th>
+          <th scope="col">Notas</th>
+          <th scope="col" class="text-end">Acción</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in fuentes_catalogo %}
+          {% with f=item.fuente %}
+            <tr>
+              <td class="fw-medium">
+                {{ f.nombre }}
+                <div class="small text-body-secondary font-mono-data">{{ f.clave }}</div>
+              </td>
+              <td>{{ f.jurisdiccion }}</td>
+              <td class="text-nowrap">
+                {% if f.modo == 'ingesta' %}
+                  <span class="badge badge-nord-exito">ingesta</span>
+                {% elif f.modo == 'en_vivo' %}
+                  <span class="badge badge-nord-info">en vivo</span>
+                {% else %}
+                  <span class="badge bg-body-secondary text-body border">enlace</span>
+                {% endif %}
+                {% if item.falta_clave %}
+                  <span class="badge badge-nord-aviso ms-1" title="Configurar la variable en .env">Falta API key</span>
+                {% endif %}
+              </td>
+              <td class="small text-body-secondary">{{ f.nota|default:"—" }}</td>
+              <td class="text-end text-nowrap">
+                {% if f.modo == 'ingesta' or f.modo == 'en_vivo' %}
+                  <a class="btn btn-outline-primary btn-sm"
+                     href="{% url 'fuentes:buscar' %}?fuente={{ f.clave }}">
+                    Buscar
+                  </a>
+                {% endif %}
+                {% if f.url %}
+                  <a class="btn btn-outline-secondary btn-sm"
+                     href="{{ f.url }}"
+                     target="_blank"
+                     rel="noopener noreferrer"
+                     title="Abrir {{ f.nombre }}">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                    <span class="visually-hidden">Abrir {{ f.nombre }}</span>
+                  </a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock content %}

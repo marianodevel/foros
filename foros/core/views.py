@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 
 from foros.contactos.constants import TipoContacto
 from foros.contactos.models import Contacto
+from foros.fuentes.services import listar_citas_de_objeto
 from foros.users.permisos_catalogo import PermisoEstudio
 
 from .constants import ColorTablero
@@ -26,8 +27,10 @@ from .models import CausaContacto
 from .models import CuentaExterna
 from .permisos import causas_visibles
 from .permisos import exigir_permiso
+from .permisos import mis_causas
 from .permisos import puede_autorizar_clientes
 from .permisos import requiere_permiso
+from .permisos import tiene_permiso
 from .sistemas import obtener_detalle_y_movimientos
 
 POR_PAGINA = 20
@@ -165,10 +168,19 @@ def causa_detalle(request, pk: int):
             "tab_inicial": "movimientos" if detalle_externo else "eventos",
             "es_cliente": True,
             "puede_autorizar_clientes": False,
+            "puede_ver_citas": False,
+            "puede_editar_citas": False,
+            "citas_juridicas": [],
         }
         return render(request, "core/causa_detalle.html", contexto)
 
     contexto = _contexto_contactos(causa, usuario=request.user)
+    es_asignado = mis_causas(request.user).filter(pk=causa.pk).exists()
+    puede_ver_citas = es_asignado
+    puede_editar_citas = es_asignado and tiene_permiso(
+        request.user,
+        PermisoEstudio.CAUSAS_EDITAR.value,
+    )
     pendientes = list(
         causa.celdas_tablero.order_by(
             "orden",
@@ -186,6 +198,11 @@ def causa_detalle(request, pk: int):
     contexto["movimientos"] = movimientos
     contexto["tab_inicial"] = "movimientos" if detalle_externo else "eventos"
     contexto["es_cliente"] = False
+    contexto["puede_ver_citas"] = puede_ver_citas
+    contexto["puede_editar_citas"] = puede_editar_citas
+    contexto["citas_juridicas"] = (
+        list(listar_citas_de_objeto(causa)) if puede_ver_citas else []
+    )
     return render(request, "core/causa_detalle.html", contexto)
 
 
@@ -242,6 +259,7 @@ def causa_eliminar(request, pk: int):
             "total_eventos": causa.eventos.count(),
             "total_celdas": causa.celdas_tablero.count(),
             "total_contactos": causa.contactos.count(),
+            "total_citas": listar_citas_de_objeto(causa).count(),
         },
     )
 

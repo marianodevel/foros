@@ -199,6 +199,22 @@
           <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ vinculos|length }}</span>
         </button>
       </li>
+      {% if puede_ver_citas %}
+        <li class="nav-item" role="presentation">
+          <button class="nav-link"
+                  id="tab-btn-citas"
+                  data-bs-toggle="tab"
+                  data-bs-target="#tab-citas"
+                  data-tab-hash="citas"
+                  type="button"
+                  role="tab"
+                  aria-controls="tab-citas"
+                  aria-selected="false">
+            <i class="bi bi-journal-text me-1" aria-hidden="true"></i>Citas jurídicas
+            <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ citas_juridicas|length }}</span>
+          </button>
+        </li>
+      {% endif %}
     {% endif %}
   </ul>
 
@@ -461,6 +477,73 @@
         </div>
       {% endpartialdef %}
     </div>
+    {% if puede_ver_citas %}
+    <!-- Pestaña 5: Citas jurídicas -->
+    <div class="tab-pane fade"
+         id="tab-citas"
+         role="tabpanel"
+         aria-labelledby="tab-btn-citas"
+         tabindex="0">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h5 mb-0">Citas jurídicas</h2>
+        {% if puede_editar_citas %}
+          <a class="btn btn-primary btn-sm"
+             href="{% url 'fuentes:buscar' %}?causa={{ causa.pk }}">
+            <i class="bi bi-search me-1" aria-hidden="true"></i>Buscar y citar
+          </a>
+        {% endif %}
+      </div>
+      {% if citas_juridicas %}
+        <div class="d-flex flex-column gap-3">
+          {% for cita in citas_juridicas %}
+            <article class="border rounded p-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <span class="badge bg-body-secondary text-body border font-mono-data">{{ cita.documento.fuente }}</span>
+                  <span class="small text-body-secondary font-mono-data tabular-nums">{{ cita.creada|date:"d/m/Y H:i" }}</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                  <a class="btn btn-outline-primary btn-sm"
+                     href="{% url 'fuentes:documento_detalle' cita.documento_id %}?causa={{ causa.pk }}">
+                    Ver documento
+                  </a>
+                  {% if cita.url_citada %}
+                    <a class="btn btn-outline-secondary btn-sm"
+                       href="{{ cita.url_citada }}"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                      <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                      <span class="visually-hidden">Abrir URL citada</span>
+                    </a>
+                  {% endif %}
+                  {% if puede_editar_citas %}
+                    <form method="post"
+                          action="{% url 'fuentes:cita_eliminar' cita.pk %}"
+                          class="d-inline"
+                          data-confirmar="¿Eliminar esta cita jurídica de la causa?"
+                          data-confirmar-titulo="Eliminar cita jurídica"
+                          data-confirmar-cta="Eliminar">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{% url 'core:causa_detalle' causa.pk %}#citas" />
+                      <button type="submit" class="btn btn-outline-danger btn-sm">Eliminar</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </div>
+              <h3 class="h6 mb-1">{{ cita.titulo_citado }}</h3>
+              {% if cita.texto_citado %}
+                <p class="small text-body-secondary mb-0">{{ cita.texto_citado|truncatewords:60 }}</p>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-muted text-center py-4">
+          No hay citas jurídicas registradas en esta causa.
+        </div>
+      {% endif %}
+    </div>
+    {% endif %}
     {% endif %}
   </div>
 {% endblock content %}

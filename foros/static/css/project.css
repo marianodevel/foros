@@ -572,8 +572,23 @@ dialog.siped-dialog::backdrop {
   cursor: progress;
 }
 
+.htmx-indicator {
+  display: none;
+}
+
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  display: block;
+}
+
 .col-hora-agenda {
   width: 6.5rem;
+}
+
+.fuentes-doc-texto {
+  max-width: 74ch;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) .btn-tema-foros .tema-opcion-oscuro,
@@ -758,6 +773,22 @@ dialog.siped-dialog::backdrop {
   --bs-btn-hover-color: var(--nord0);
 }
 
+[data-bs-theme="dark"] .btn-outline-secondary {
+  --bs-btn-color: var(--nord4);
+  --bs-btn-border-color: var(--foros-border-control);
+  --bs-btn-hover-bg: var(--nord2);
+  --bs-btn-hover-border-color: var(--nord4);
+  --bs-btn-hover-color: var(--nord6);
+}
+
+[data-bs-theme="dark"] .btn-outline-danger {
+  --bs-btn-color: #f09aa2;
+  --bs-btn-border-color: #d06f79;
+  --bs-btn-hover-bg: var(--foros-state-pending-bg);
+  --bs-btn-hover-border-color: #d06f79;
+  --bs-btn-hover-color: #f6d0d4;
+}
+
 [data-bs-theme="dark"] .list-group-item.active {
   color: var(--nord0);
 }
@@ -924,6 +955,22 @@ dialog.siped-dialog::backdrop {
     --bs-btn-hover-bg: var(--nord8);
     --bs-btn-hover-border-color: var(--nord8);
     --bs-btn-hover-color: var(--nord0);
+  }
+
+  :root:not([data-bs-theme="light"]) .btn-outline-secondary {
+    --bs-btn-color: var(--nord4);
+    --bs-btn-border-color: var(--foros-border-control);
+    --bs-btn-hover-bg: var(--nord2);
+    --bs-btn-hover-border-color: var(--nord4);
+    --bs-btn-hover-color: var(--nord6);
+  }
+
+  :root:not([data-bs-theme="light"]) .btn-outline-danger {
+    --bs-btn-color: #f09aa2;
+    --bs-btn-border-color: #d06f79;
+    --bs-btn-hover-bg: var(--foros-state-pending-bg);
+    --bs-btn-hover-border-color: #d06f79;
+    --bs-btn-hover-color: #f6d0d4;
   }
 
   :root:not([data-bs-theme="light"]) .list-group-item.active {

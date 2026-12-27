@@ -1,0 +1,153 @@
+{% if error_busqueda %}
+  <div class="alert alert-danger" role="alert">
+    <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+    {{ error_busqueda }}
+  </div>
+{% elif enlace_fuente %}
+  <div class="card">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+        <div>
+          <h2 class="h5 mb-1">{{ enlace_fuente.nombre }}</h2>
+          <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-body-secondary text-body border">{{ enlace_fuente.jurisdiccion }}</span>
+            <span class="badge bg-body-secondary text-body border">Solo enlace</span>
+          </div>
+        </div>
+        {% if enlace_fuente.url %}
+          <a href="{{ enlace_fuente.url }}"
+             class="btn btn-outline-primary btn-sm"
+             target="_blank"
+             rel="noopener noreferrer">
+            <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Abrir portal externo
+          </a>
+        {% endif %}
+      </div>
+      {% if enlace_fuente.nota %}
+        <p class="small text-body-secondary mb-0">{{ enlace_fuente.nota }}</p>
+      {% else %}
+        <p class="small text-body-secondary mb-0">
+          Esta fuente no cuenta con consulta integrada; accedé desde el enlace oficial.
+        </p>
+      {% endif %}
+    </div>
+  </div>
+{% elif busqueda_ejecutada %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="h6 mb-0 text-body-secondary">
+      <span class="tabular-nums">{{ resultados|length }}</span>
+      resultado{{ resultados|length|pluralize }} para
+      <span class="text-body fw-semibold">«{{ q }}»</span>
+      {% if fuente_obj %}en {{ fuente_obj.nombre }}{% else %}en base local{% endif %}
+    </h2>
+    {% if fuente_obj and fuente_obj.modo == 'en_vivo' %}
+      <span class="badge badge-nord-info">en vivo · caché 24 h</span>
+    {% elif fuente_obj and fuente_obj.modo == 'ingesta' %}
+      <span class="badge badge-nord-exito">base local</span>
+    {% endif %}
+  </div>
+
+  {% if resultados %}
+    <div class="d-flex flex-column gap-3">
+      {% for doc in resultados %}
+        <article class="card">
+          <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge bg-body-secondary text-body border font-mono-data">{{ doc.fuente }}</span>
+                {% if doc.tipo %}
+                  <span class="badge badge-nord-info">{{ doc.tipo }}</span>
+                {% endif %}
+                {% if doc.fecha %}
+                  <span class="small text-body-secondary font-mono-data tabular-nums">{{ doc.fecha|date:"d/m/Y" }}</span>
+                {% endif %}
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                {% if causa_preseleccionada_obj %}
+                  <form method="post" action="{% url 'fuentes:cita_crear' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="documento" value="{{ doc.pk }}" />
+                    <input type="hidden" name="modelo" value="core.causa" />
+                    <input type="hidden" name="object_id" value="{{ causa_preseleccionada_obj.pk }}" />
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+                    <button type="submit" class="btn btn-primary btn-sm">
+                      <i class="bi bi-bookmark-plus me-1" aria-hidden="true"></i>Citar en esta causa
+                    </button>
+                  </form>
+                {% elif destinos_citables %}
+                  <button type="button"
+                          class="btn btn-outline-primary btn-sm"
+                          data-bs-toggle="modal"
+                          data-bs-target="#modal-citar-fuente"
+                          data-doc-id="{{ doc.pk }}"
+                          data-doc-titulo="{{ doc.titulo|default:'(Sin título)' }}">
+                    <i class="bi bi-bookmark-plus me-1" aria-hidden="true"></i>Citar en causa
+                  </button>
+                {% endif %}
+                <a class="btn btn-outline-secondary btn-sm"
+                   href="{% url 'fuentes:documento_detalle' doc.pk %}{% if causa_param %}?causa={{ causa_param|urlencode }}{% endif %}">
+                  Ver completo
+                </a>
+                {% if doc.url %}
+                  <a class="btn btn-outline-secondary btn-sm"
+                     href="{{ doc.url }}"
+                     target="_blank"
+                     rel="noopener noreferrer"
+                     title="Abrir en fuente externa">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                    <span class="visually-hidden">Abrir fuente externa</span>
+                  </a>
+                {% endif %}
+              </div>
+            </div>
+
+            <h3 class="h6 mb-1">
+              <a href="{% url 'fuentes:documento_detalle' doc.pk %}{% if causa_param %}?causa={{ causa_param|urlencode }}{% endif %}"
+                 class="text-decoration-none">
+                {{ doc.titulo|default:"(Sin título)" }}
+              </a>
+            </h3>
+
+            {% if doc.organismo %}
+              <div class="small text-body-secondary mb-2">{{ doc.organismo }}</div>
+            {% endif %}
+
+            {% if doc.resumen %}
+              <p class="small mb-0">{{ doc.resumen|truncatewords:60 }}</p>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card">
+      <div class="card-body text-center text-body-secondary py-4">
+        No se encontraron documentos para «{{ q }}».
+      </div>
+    </div>
+  {% endif %}
+{% else %}
+  <div class="card">
+    <div class="card-body small">
+      {% if total_docs_locales %}
+        <p class="mb-0 text-body-secondary">
+          Hay <strong class="text-body tabular-nums">{{ total_docs_locales_fmt }}</strong>
+          documento{{ total_docs_locales|pluralize }} guardado{{ total_docs_locales|pluralize }} en la base local.
+          Ingresá al menos 2 caracteres para buscar localmente, o elegí una fuente en vivo.
+        </p>
+      {% else %}
+        <div class="d-flex align-items-start gap-2">
+          <i class="bi bi-info-circle text-body-secondary mt-1" aria-hidden="true"></i>
+          <div>
+            <p class="fw-medium mb-1">Todavía no hay normas importadas en la base local.</p>
+            <p class="text-body-secondary mb-0">
+              Podés consultar una fuente <strong>en vivo</strong> (por ejemplo <em>TSJ Santa Cruz</em> o
+              <em>Microjuris - Al Día</em>) desde el selector superior, o importar los datasets oficiales
+              con <code>just manage importar_infoleg</code> y <code>just manage importar_datos_jus</code>.
+            </p>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
