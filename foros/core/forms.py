@@ -9,6 +9,8 @@ from foros.contactos.constants import TipoContacto
 from foros.contactos.models import Contacto
 
 from .constants import EstadoCausa
+from .funciones import funcion_activa
+from .funciones_catalogo import FUNCIONES_POR_SISTEMA_EXTERNO
 from .models import Causa
 from .models import CausaContacto
 from .models import CeldaTablero
@@ -110,7 +112,19 @@ class CuentaExternaForm(FormularioBase):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         campo_sistema = cast("forms.ModelChoiceField", self.fields["sistema"])
-        campo_sistema.queryset = SistemaExterno.objects.filter(activo=True)
+        estudio_id = (
+            self.usuario.estudio_id
+            if self.usuario is not None and self.usuario.is_authenticated
+            else None
+        )
+        codigos_inactivos = [
+            codigo_sistema
+            for codigo_sistema, codigo_funcion in FUNCIONES_POR_SISTEMA_EXTERNO.items()
+            if not funcion_activa(codigo_funcion, estudio=estudio_id)
+        ]
+        campo_sistema.queryset = SistemaExterno.objects.filter(activo=True).exclude(
+            codigo__in=codigos_inactivos,
+        )
 
 
 class CeldaTableroForm(FormularioBase):

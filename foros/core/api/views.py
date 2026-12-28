@@ -19,6 +19,7 @@ from rest_framework.viewsets import ModelViewSet
 
 from foros.contactos.constants import TipoContacto
 from foros.core.constants import ColorTablero
+from foros.core.funciones_catalogo import Funcion
 from foros.core.models import Causa
 from foros.core.models import CausaContacto
 from foros.core.models import CeldaTablero
@@ -27,6 +28,7 @@ from foros.core.models import RolContacto
 from foros.core.models import SistemaExterno
 from foros.core.permisos import NoEsCliente
 from foros.core.permisos import PermisoModuloEstudio
+from foros.core.permisos import RequiereFuncionAPI
 from foros.core.permisos import causas_visibles
 from foros.core.permisos import puede_administrar_roles
 from foros.core.permisos import puede_autorizar_clientes
@@ -179,6 +181,7 @@ class CausaContactoViewSet(ModelViewSet):
     serializer_class = CausaContactoSerializer
     permission_classes = [IsAuthenticated, NoEsCliente, PermisoModuloEstudio]
     modulo_permiso = "causas"
+    funcion_requerida = Funcion.CONTACTOS.value
     permisos_por_metodo = {
         "GET": PermisoEstudio.CAUSAS_VER.value,
         "HEAD": PermisoEstudio.CAUSAS_VER.value,
@@ -252,16 +255,22 @@ class PuedeEditarRolContacto(BasePermission):
 class RolContactoViewSet(ModelViewSet):
     serializer_class = RolContactoSerializer
     queryset = RolContacto.objects.all()
-    permission_classes = [IsAuthenticated, NoEsCliente, PuedeEditarRolContacto]
+    funcion_requerida = Funcion.CONTACTOS.value
+    permission_classes = [
+        IsAuthenticated,
+        NoEsCliente,
+        RequiereFuncionAPI,
+        PuedeEditarRolContacto,
+    ]
 
 
 class SistemaExternoViewSet(ModelViewSet):
     serializer_class = SistemaExternoSerializer
     queryset = SistemaExterno.objects.all()
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsAdminUser, RequiereFuncionAPI]
 
 
 class CuentaExternaViewSet(ModelViewSet):
     serializer_class = CuentaExternaSerializer
     queryset = CuentaExterna.objects.select_related("usuario", "sistema")
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsAdminUser, RequiereFuncionAPI]

@@ -20,11 +20,13 @@
       <div class="row">
         <div class="col-sm-12 d-flex flex-wrap gap-2">
           <a class="btn btn-primary" href="{% url 'users:update' %}">Mi información</a>
-          {% if not es_usuario_cliente %}
+          {% if not es_usuario_cliente and sistemas_externos_menu %}
             <a class="btn btn-primary" href="{% url 'core:cuentas' %}">Cuentas externas</a>
           {% endif %}
           <a class="btn btn-primary" href="{% url 'account_email' %}">Correo electrónico</a>
-          <a class="btn btn-primary" href="{% url 'mfa_index' %}">MFA</a>
+          {% if "mfa" in funciones_activas %}
+            <a class="btn btn-primary" href="{% url 'mfa_index' %}">MFA</a>
+          {% endif %}
         </div>
       </div>
       <!-- End Action links -->

@@ -19,9 +19,13 @@ from django.shortcuts import redirect
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
+from foros.core.funciones import exigir_funcion_externa
+from foros.core.funciones import requiere_funcion
+from foros.core.funciones_catalogo import Funcion
 from foros.core.permisos import causas_visibles
 
 from .auth import autenticar_en_pjn
+from .auth import normalizar_cuit
 from .constants import CODIGO_PJN
 from .exceptions import ErrorPJN
 from .exceptions import RateLimitPJN
@@ -53,6 +57,11 @@ def pjn_login_required(view_func):
 
     @wraps(view_func)
     def _wrapped(request, *args, **kwargs):
+        exigir_funcion_externa(
+            request,
+            Funcion.PJN.value,
+            request.session.get("pjn_cuit"),
+        )
         _bloquear_cliente(request)
         if "pjn_cuit" not in request.session:
             messages.warning(
@@ -86,8 +95,14 @@ def _sesion_remota_valida(cuit: str) -> bool:
     return True
 
 
+@requiere_funcion(Funcion.PJN.value)
 def login_view(request):
     """Autenticación contra Keycloak SSO del PJN con PKCE S256."""
+    exigir_funcion_externa(
+        request,
+        Funcion.PJN.value,
+        request.session.get("pjn_cuit"),
+    )
     _bloquear_cliente(request)
     renovar = "renovar" in request.GET
 
@@ -107,6 +122,7 @@ def login_view(request):
     if request.method == "POST" and form.is_valid():
         cuit = form.cleaned_data["cuit"]
         password = form.cleaned_data["password"]
+        exigir_funcion_externa(request, Funcion.PJN.value, normalizar_cuit(cuit))
         try:
             datos_sesion = autenticar_en_pjn(cuit, password)
         except ErrorPJN as exc:
@@ -132,6 +148,7 @@ def login_view(request):
     return render(request, "pjn/login.html", {"form": form})
 
 
+@requiere_funcion(Funcion.PJN.value)
 @require_POST
 def logout_view(request):
     """Desconecta la sesión del PJN sin cerrar la sesión de Django."""
@@ -281,12 +298,18 @@ def _puede_descargar_actuacion(request, actuacion: ActuacionPJN) -> bool:
     return False
 
 
+@requiere_funcion(Funcion.PJN.value)
 def descargar_pdf_actuacion(request, pk: int):
     """Sirve el PDF cacheado de una actuación, descargándolo bajo demanda."""
     _bloquear_cliente(request)
     actuacion = get_object_or_404(
         ActuacionPJN.objects.select_related("expediente"),
         pk=pk,
+    )
+    exigir_funcion_externa(
+        request,
+        Funcion.PJN.value,
+        actuacion.expediente.cuit_usuario,
     )
     if not _puede_descargar_actuacion(request, actuacion):
         raise PermissionDenied

@@ -19,6 +19,7 @@
             <span>
               <strong>{{ cuenta.sistema }}</strong>: {{ cuenta.identificador }}
               {% if not cuenta.activo %}<span class="badge text-bg-secondary">Inactiva</span>{% endif %}
+              {% if not cuenta.sistema_habilitado %}<span class="badge text-bg-warning">Módulo desactivado</span>{% endif %}
             </span>
             <form method="post" action="{% url 'core:cuenta_eliminar' cuenta.pk %}">
               {% csrf_token %}

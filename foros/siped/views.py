@@ -31,6 +31,10 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_POST
 
+from foros.core.funciones import exigir_funcion_externa
+from foros.core.funciones import requiere_funcion
+from foros.core.funciones_catalogo import Funcion
+
 from . import constants
 from . import gestor_almacenamiento
 from . import gestor_tareas
@@ -97,6 +101,11 @@ def siped_login_required(view_func):
 
     @wraps(view_func)
     def _wrapped_view(request, *args, **kwargs):
+        exigir_funcion_externa(
+            request,
+            Funcion.SIPED.value,
+            request.session.get("siped_username"),
+        )
         if (
             "siped_cookies" not in request.session
             or "siped_username" not in request.session
@@ -168,12 +177,18 @@ def _respuesta_sesion_expirada(request):
     return response
 
 
+@requiere_funcion(Funcion.SIPED.value)
 def login_view(
     request,
     plantilla: str = "siped/login.html",
     destino: str = "siped:indice",
 ):
     """Maneja la autenticación contra el sistema externo y establece la sesión local."""
+    exigir_funcion_externa(
+        request,
+        Funcion.SIPED.value,
+        request.session.get("siped_username"),
+    )
     renovar = "renovar" in request.GET
 
     # Si ya hay una cookie, sólo se reutiliza cuando la intranet confirma que
@@ -195,6 +210,7 @@ def login_view(
         if form.is_valid():
             username = form.cleaned_data["username"]
             password = form.cleaned_data["password"]
+            exigir_funcion_externa(request, Funcion.SIPED.value, username)
 
             logger.info("Intento de login para usuario: %s", username)
             cookies_dict = session_manager.autenticar_en_siped(username, password)
@@ -238,6 +254,7 @@ def login_view(
     return render(request, plantilla, contexto)
 
 
+@requiere_funcion(Funcion.SIPED.value)
 def movel_login(request):
     """Formulario de acceso con la estética de la PWA."""
     return login_view(
@@ -268,6 +285,7 @@ def logout_view(request, destino: str = "siped:login"):
     return redirect(destino)
 
 
+@requiere_funcion(Funcion.SIPED.value)
 @require_POST
 def movel_logout(request):
     """Cierre de sesión desde la PWA."""
@@ -1407,6 +1425,11 @@ def movel_login_required(view_func):
 
     @wraps(view_func)
     def _wrapped_view(request, *args, **kwargs):
+        exigir_funcion_externa(
+            request,
+            Funcion.SIPED.value,
+            request.session.get("siped_username"),
+        )
         if (
             "siped_cookies" not in request.session
             or "siped_username" not in request.session
@@ -1733,18 +1756,36 @@ def movel_sesion(request):
     )
 
 
+@requiere_funcion(Funcion.SIPED.value)
 def movel_push_suscribir(request):
     """Registra la suscripción push de este dispositivo."""
+    exigir_funcion_externa(
+        request,
+        Funcion.SIPED.value,
+        request.session.get("siped_username"),
+    )
     return suscribir_push(request)
 
 
+@requiere_funcion(Funcion.SIPED.value)
 def movel_push_desuscribir(request):
     """Elimina la suscripción push de este dispositivo."""
+    exigir_funcion_externa(
+        request,
+        Funcion.SIPED.value,
+        request.session.get("siped_username"),
+    )
     return desuscribir_push(request)
 
 
+@requiere_funcion(Funcion.SIPED.value)
 def movel_push_test(request):
     """Envía una notificación de prueba a los dispositivos del usuario."""
+    exigir_funcion_externa(
+        request,
+        Funcion.SIPED.value,
+        request.session.get("siped_username"),
+    )
     return enviar_push_test(request)
 
 
@@ -1755,6 +1796,7 @@ def _archivo_estatico(ruta: str, content_type: str):
     return FileResponse(Path(encontrado).open("rb"), content_type=content_type)
 
 
+@requiere_funcion(Funcion.SIPED.value)
 def movel_manifest(request):
     """Sirve el manifest con su MIME correcto."""
     return _archivo_estatico(
@@ -1763,6 +1805,7 @@ def movel_manifest(request):
     )
 
 
+@requiere_funcion(Funcion.SIPED.value)
 def movel_service_worker(request):
     """Sirve el SW desde /siped/ para que pueda controlar toda la app."""
     response = _archivo_estatico(

@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING
 from typing import Protocol
 
 from .constants import TipoCausa
+from .funciones import estudio_desde_request
+from .funciones import funcion_activa
+from .funciones_catalogo import FUNCIONES_POR_SISTEMA_EXTERNO
 
 if TYPE_CHECKING:
     from datetime import date
@@ -154,11 +157,28 @@ def proveedores_registrados() -> list[ProveedorSistemaExterno]:
     return list(_PROVEEDORES.values())
 
 
+def _sistema_habilitado(codigo: str, estudio=None) -> bool:
+    codigo_funcion = FUNCIONES_POR_SISTEMA_EXTERNO.get(codigo)
+    if codigo_funcion:
+        return funcion_activa(codigo_funcion, estudio=estudio)
+    from .models import SistemaExterno  # noqa: PLC0415
+
+    sistema = SistemaExterno.objects.filter(codigo=codigo).first()
+    if sistema is None:
+        return True
+    return sistema.activo
+
+
 def obtener_detalle_y_movimientos(
     causa: Causa,
 ) -> tuple[DetalleExterno | None, list[MovimientoExterno]]:
     """Delega en el proveedor correspondiente al sistema de la causa."""
     if not causa.sistema_id:
+        return None, []
+    if not causa.sistema.activo or not _sistema_habilitado(
+        causa.sistema.codigo,
+        estudio=causa.estudio_id,
+    ):
         return None, []
     proveedor = obtener_proveedor(causa.sistema.codigo)
     if proveedor is None:
@@ -168,18 +188,23 @@ def obtener_detalle_y_movimientos(
 
 def estados_dashboard(request: HttpRequest) -> list[EstadoSistemaDashboard]:
     """Recolecta el estado para el dashboard de todos los proveedores activos."""
+    estudio = estudio_desde_request(request)
     estados: list[EstadoSistemaDashboard] = []
     for proveedor in proveedores_registrados():
+        if not _sistema_habilitado(proveedor.codigo, estudio=estudio):
+            continue
         estado = proveedor.estado_dashboard(request)
         if estado is not None:
             estados.append(estado)
     return estados
 
 
-def items_menu_sistemas() -> list[ItemMenuSistema]:
-    """Devuelve las entradas de navegación declaradas por los proveedores."""
+def items_menu_sistemas(estudio=None) -> list[ItemMenuSistema]:
+    """Devuelve las entradas de navegación declaradas por los proveedores activos."""
     items: list[ItemMenuSistema] = []
     for proveedor in proveedores_registrados():
+        if not _sistema_habilitado(proveedor.codigo, estudio=estudio):
+            continue
         item = proveedor.item_menu()
         if item is not None:
             items.append(item)

@@ -79,4 +79,15 @@ urlpatterns = [
         views_sistema.rol_contacto_eliminar,
         name="rol_contacto_eliminar",
     ),
+    path("funciones/", views_sistema.funciones_lista, name="funciones_lista"),
+    path(
+        "funciones/<str:codigo>/estado/",
+        views_sistema.funcion_cambiar_estado,
+        name="funcion_cambiar_estado",
+    ),
+    path(
+        "estudios/<int:pk>/funciones/<str:codigo>/plan/",
+        views_sistema.estudio_funcion_cambiar_plan,
+        name="estudio_funcion_cambiar_plan",
+    ),
 ]

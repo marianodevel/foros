@@ -93,28 +93,28 @@
                          href="{% url 'dashboard' %}">Resumen</a>
                     </li>
                   {% endif %}
-                  {% if "tablero.ver" in permisos_usuario %}
+                  {% if "tablero" in funciones_activas and "tablero.ver" in permisos_usuario %}
                     <li class="nav-item">
                       <a class="nav-link {% if request.resolver_match.url_name == 'tablero_causas' %}active{% endif %}"
                          {% if request.resolver_match.url_name == 'tablero_causas' %}aria-current="page"{% endif %}
                          href="{% url 'core:tablero_causas' %}">Tablero</a>
                     </li>
                   {% endif %}
-                  {% if "causas.ver" in permisos_usuario %}
+                  {% if "causas" in funciones_activas and "causas.ver" in permisos_usuario %}
                     <li class="nav-item">
                       <a class="nav-link {% if request.resolver_match.namespace == 'core' and request.resolver_match.url_name != 'tablero_causas' and request.resolver_match.url_name != 'cuentas' %}active{% endif %}"
                          {% if request.resolver_match.namespace == 'core' and request.resolver_match.url_name != 'tablero_causas' and request.resolver_match.url_name != 'cuentas' %}aria-current="page"{% endif %}
                          href="{% url 'core:causa_lista' %}">Causas</a>
                     </li>
                   {% endif %}
-                  {% if "agenda.ver" in permisos_usuario %}
+                  {% if "agenda" in funciones_activas and "agenda.ver" in permisos_usuario %}
                     <li class="nav-item">
                       <a class="nav-link {% if request.resolver_match.namespace == 'agenda' %}active{% endif %}"
                          {% if request.resolver_match.namespace == 'agenda' %}aria-current="page"{% endif %}
                          href="{% url 'agenda:lista' %}">Agenda</a>
                     </li>
                   {% endif %}
-                  {% if "contactos.ver" in permisos_usuario %}
+                  {% if "contactos" in funciones_activas and "contactos.ver" in permisos_usuario %}
                     <li class="nav-item">
                       <a class="nav-link {% if request.resolver_match.namespace == 'contactos' %}active{% endif %}"
                          {% if request.resolver_match.namespace == 'contactos' %}aria-current="page"{% endif %}
@@ -171,7 +171,7 @@
                   <a class="nav-link small me-1 d-inline-flex align-items-center gap-1 {% if request.resolver_match.namespace == 'users' or request.resolver_match.url_name == 'cuentas' %}active{% endif %}"
                      {% if request.resolver_match.namespace == 'users' %}aria-current="page"{% endif %}
                      href="{% url 'users:detail' request.user.username %}"
-                     title="{% if es_usuario_cliente %}Mi perfil{% else %}Mi perfil y cuentas externas{% endif %}">
+                     title="{% if es_usuario_cliente or not sistemas_externos_menu %}Mi perfil{% else %}Mi perfil y cuentas externas{% endif %}">
                     <i class="bi bi-person-circle" aria-hidden="true"></i>
                     <span>{{ request.user.username }}</span>
                   </a>

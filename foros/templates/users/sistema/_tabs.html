@@ -45,4 +45,11 @@
       <i class="bi bi-tags me-1" aria-hidden="true"></i>Roles de contacto
     </a>
   </li>
+  <li class="nav-item">
+    <a class="nav-link {% if tab_activa == 'funciones' %}active{% endif %}"
+       {% if tab_activa == 'funciones' %}aria-current="page"{% endif %}
+       href="{% url 'sistema:funciones_lista' %}">
+      <i class="bi bi-toggles me-1" aria-hidden="true"></i>Funciones
+    </a>
+  </li>
 </ul>

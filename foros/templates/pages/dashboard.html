@@ -36,140 +36,161 @@
               </a>
             {% endif %}
           {% endfor %}
-          <a href="{% url 'core:tablero_causas' %}" class="btn btn-sm btn-primary">
-            <i class="bi bi-kanban me-1" aria-hidden="true"></i>Abrir tablero
-          </a>
+          {% if "tablero" in funciones_activas and "tablero.ver" in permisos_usuario %}
+            <a href="{% url 'core:tablero_causas' %}" class="btn btn-sm btn-primary">
+              <i class="bi bi-kanban me-1" aria-hidden="true"></i>Abrir tablero
+            </a>
+          {% endif %}
         </div>
       {% endif %}
     </div>
 
     {# Grilla de widgets #}
     <div class="row g-3">
-      {# ── Agenda del día ── #}
-      <div class="col-12 col-lg-6">
-        <div class="widget">
-          <div class="widget-header">
-            <div class="widget-icon icon-age"><i class="bi bi-calendar-check" aria-hidden="true"></i></div>
-            <h2>Agenda del día</h2>
-          </div>
-          {% include "agenda/_dia.html" with dia=agenda_dia %}
-          <div class="widget-footer">
-            <span class="f-muted">Actividades del día</span>
-            <a href="{% url 'agenda:lista' %}" class="f-link">
-              Ver agenda completa <i class="bi bi-arrow-right" aria-hidden="true"></i>
-            </a>
-          </div>
-        </div>
-      </div>
-
-      {# ── Pendientes del Tablero ── #}
-      <div class="col-12 col-lg-6">
-        <div class="widget">
-          <div class="widget-header justify-content-between">
-            <div class="d-flex align-items-center gap-2">
-              <div class="widget-icon icon-tab"><i class="bi bi-kanban" aria-hidden="true"></i></div>
-              <h2>Pendientes del Tablero</h2>
+      {% if "agenda" in funciones_activas %}
+        {# ── Agenda del día ── #}
+        <div class="col-12 col-lg-6">
+          <div class="widget">
+            <div class="widget-header">
+              <div class="widget-icon icon-age"><i class="bi bi-calendar-check" aria-hidden="true"></i></div>
+              <h2>Agenda del día</h2>
             </div>
-            {% if total_pendientes_tablero %}
-              <span class="badge badge-pendientes-nord rounded-pill tabular-nums">{{ total_pendientes_tablero }}</span>
-            {% endif %}
+            {% include "agenda/_dia.html" with dia=agenda_dia %}
+            <div class="widget-footer">
+              <span class="f-muted">Actividades del día</span>
+              <a href="{% url 'agenda:lista' %}" class="f-link">
+                Ver agenda completa <i class="bi bi-arrow-right" aria-hidden="true"></i>
+              </a>
+            </div>
           </div>
-          <div class="widget-body widget-body-compact">
-            {% if pendientes_tablero %}
-              <ul class="exp-list">
-                {% for celda in pendientes_tablero %}
-                  <li class="exp-item">
-                    <a href="{% url 'core:tablero_causas' %}?causa={{ celda.causa_id }}" class="exp-link">
-                      <span class="exp-nro font-mono-data">{{ celda.causa.numero }}</span>
-                      <span class="exp-car">
-                        <strong>{{ celda.titulo }}</strong>
-                        <span class="text-body-secondary"> — {{ celda.causa.caratula|default:"Sin carátula"|truncatechars:45 }}</span>
-                      </span>
-                      <span class="exp-date font-mono-data">{% if celda.fecha %}{{ celda.fecha|date:"d/m/Y" }}{% else %}Sin fecha{% endif %}</span>
-                    </a>
-                  </li>
-                {% endfor %}
-              </ul>
-            {% else %}
-              <div class="ph-state ph-state-compact">
-                <i class="bi bi-check2-circle ph-icon" aria-hidden="true"></i>
-                <p>No hay pendientes registrados en el tablero.</p>
+        </div>
+      {% endif %}
+
+      {% if "tablero" in funciones_activas %}
+        {# ── Pendientes del Tablero ── #}
+        <div class="col-12 col-lg-6">
+          <div class="widget">
+            <div class="widget-header justify-content-between">
+              <div class="d-flex align-items-center gap-2">
+                <div class="widget-icon icon-tab"><i class="bi bi-kanban" aria-hidden="true"></i></div>
+                <h2>Pendientes del Tablero</h2>
               </div>
-            {% endif %}
-          </div>
-          <div class="widget-footer">
-            <span class="f-muted">
               {% if total_pendientes_tablero %}
-                Mostrando {{ pendientes_tablero|length }} de {{ total_pendientes_tablero }} pendiente{{ total_pendientes_tablero|pluralize:"s" }}
+                <span class="badge badge-pendientes-nord rounded-pill tabular-nums">{{ total_pendientes_tablero }}</span>
+              {% endif %}
+            </div>
+            <div class="widget-body widget-body-compact">
+              {% if pendientes_tablero %}
+                <ul class="exp-list">
+                  {% for celda in pendientes_tablero %}
+                    <li class="exp-item">
+                      <a href="{% url 'core:tablero_causas' %}?causa={{ celda.causa_id }}" class="exp-link">
+                        <span class="exp-nro font-mono-data">{{ celda.causa.numero }}</span>
+                        <span class="exp-car">
+                          <strong>{{ celda.titulo }}</strong>
+                          <span class="text-body-secondary"> — {{ celda.causa.caratula|default:"Sin carátula"|truncatechars:45 }}</span>
+                        </span>
+                        <span class="exp-date font-mono-data">{% if celda.fecha %}{{ celda.fecha|date:"d/m/Y" }}{% else %}Sin fecha{% endif %}</span>
+                      </a>
+                    </li>
+                  {% endfor %}
+                </ul>
               {% else %}
-                Tablero al día
+                <div class="ph-state ph-state-compact">
+                  <i class="bi bi-check2-circle ph-icon" aria-hidden="true"></i>
+                  <p>No hay pendientes registrados en el tablero.</p>
+                </div>
               {% endif %}
-            </span>
-            <a href="{% url 'core:tablero_causas' %}" class="f-link">
-              Ir al tablero <i class="bi bi-arrow-right" aria-hidden="true"></i>
-            </a>
+            </div>
+            <div class="widget-footer">
+              <span class="f-muted">
+                {% if total_pendientes_tablero %}
+                  Mostrando {{ pendientes_tablero|length }} de {{ total_pendientes_tablero }} pendiente{{ total_pendientes_tablero|pluralize:"s" }}
+                {% else %}
+                  Tablero al día
+                {% endif %}
+              </span>
+              <a href="{% url 'core:tablero_causas' %}" class="f-link">
+                Ir al tablero <i class="bi bi-arrow-right" aria-hidden="true"></i>
+              </a>
+            </div>
           </div>
         </div>
-      </div>
+      {% endif %}
 
-      {# ── Calendario ── #}
-      <div class="col-12 col-lg-5">
-        <div class="widget">
-          <div class="widget-header">
-            <div class="widget-icon icon-cal"><i class="bi bi-calendar3" aria-hidden="true"></i></div>
-            <h2>Calendario</h2>
+      {% if "agenda" in funciones_activas %}
+        {# ── Calendario ── #}
+        <div class="col-12 col-lg-5">
+          <div class="widget">
+            <div class="widget-header">
+              <div class="widget-icon icon-cal"><i class="bi bi-calendar3" aria-hidden="true"></i></div>
+              <h2>Calendario</h2>
+            </div>
+            {% include "agenda/_calendario.html" %}
           </div>
-          {% include "agenda/_calendario.html" %}
         </div>
-      </div>
+      {% endif %}
 
-      {# ── Causas recientes ── #}
-      <div class="col-12 col-lg-7">
-        <div class="widget">
-          <div class="widget-header">
-            <div class="widget-icon icon-exp"><i class="bi bi-folder2-open" aria-hidden="true"></i></div>
-            <h2>Causas recientes</h2>
-          </div>
-          <div class="widget-body widget-body-compact">
-            {% if causas_recientes %}
-              <ul class="exp-list">
-                {% for causa in causas_recientes %}
-                  <li class="exp-item">
-                    <a href="{% url 'core:causa_detalle' causa.pk %}" class="exp-link">
-                      <span class="exp-nro font-mono-data">{{ causa.numero }}</span>
-                      <span class="exp-car">
-                        {{ causa.caratula|default:"Sin carátula"|truncatechars:40 }}
-                        {% if causa.estado or causa.juzgado %}
-                          <span class="d-block small text-body-secondary text-truncate">
-                            {{ causa.estado|default:"" }}{% if causa.estado and causa.juzgado %} · {% endif %}{{ causa.juzgado.nombre|default:"" }}
-                          </span>
-                        {% endif %}
-                      </span>
-                      <span class="exp-date font-mono-data">{% if causa.fecha_ult_mov %}{{ causa.fecha_ult_mov|date:"d/m/Y" }}{% else %}—{% endif %}</span>
-                    </a>
-                  </li>
-                {% endfor %}
-              </ul>
-            {% else %}
-              <div class="ph-state">
-                <i class="bi bi-folder ph-icon" aria-hidden="true"></i>
-                <p>Todavía no hay causas cargadas.</p>
-                <a href="{% url 'core:causa_crear' %}" class="f-link">Crear causa</a>
-              </div>
-            {% endif %}
-          </div>
-          <div class="widget-footer">
-            <span class="f-muted">
-              {% if total_causas %}
-                {{ total_causas }} causa{{ total_causas|pluralize:"s" }}
+      {% if "causas" in funciones_activas %}
+        {# ── Causas recientes ── #}
+        <div class="col-12 col-lg-7">
+          <div class="widget">
+            <div class="widget-header">
+              <div class="widget-icon icon-exp"><i class="bi bi-folder2-open" aria-hidden="true"></i></div>
+              <h2>Causas recientes</h2>
+            </div>
+            <div class="widget-body widget-body-compact">
+              {% if causas_recientes %}
+                <ul class="exp-list">
+                  {% for causa in causas_recientes %}
+                    <li class="exp-item">
+                      <a href="{% url 'core:causa_detalle' causa.pk %}" class="exp-link">
+                        <span class="exp-nro font-mono-data">{{ causa.numero }}</span>
+                        <span class="exp-car">
+                          {{ causa.caratula|default:"Sin carátula"|truncatechars:40 }}
+                          {% if causa.estado or causa.juzgado %}
+                            <span class="d-block small text-body-secondary text-truncate">
+                              {{ causa.estado|default:"" }}{% if causa.estado and causa.juzgado %} · {% endif %}{{ causa.juzgado.nombre|default:"" }}
+                            </span>
+                          {% endif %}
+                        </span>
+                        <span class="exp-date font-mono-data">{% if causa.fecha_ult_mov %}{{ causa.fecha_ult_mov|date:"d/m/Y" }}{% else %}—{% endif %}</span>
+                      </a>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <div class="ph-state">
+                  <i class="bi bi-folder ph-icon" aria-hidden="true"></i>
+                  <p>Todavía no hay causas cargadas.</p>
+                  <a href="{% url 'core:causa_crear' %}" class="f-link">Crear causa</a>
+                </div>
               {% endif %}
-            </span>
-            <a href="{% url 'core:causa_lista' %}" class="f-link">
-              Ver todas <i class="bi bi-arrow-right" aria-hidden="true"></i>
-            </a>
+            </div>
+            <div class="widget-footer">
+              <span class="f-muted">
+                {% if total_causas %}
+                  {{ total_causas }} causa{{ total_causas|pluralize:"s" }}
+                {% endif %}
+              </span>
+              <a href="{% url 'core:causa_lista' %}" class="f-link">
+                Ver todas <i class="bi bi-arrow-right" aria-hidden="true"></i>
+              </a>
+            </div>
           </div>
         </div>
-      </div>
+      {% endif %}
+
+      {% if "agenda" not in funciones_activas and "tablero" not in funciones_activas and "causas" not in funciones_activas %}
+        <div class="col-12">
+          <div class="card">
+            <div class="card-body text-center text-body-secondary py-5">
+              <i class="bi bi-toggles fs-1 d-block mb-2" aria-hidden="true"></i>
+              <p class="mb-0">No hay módulos operativos activos para tu estudio.</p>
+            </div>
+          </div>
+        </div>
+      {% endif %}
     </div>
   </div>
 {% endblock content %}

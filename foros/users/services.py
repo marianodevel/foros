@@ -12,6 +12,9 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from foros.core.funciones import funcion_activa
+from foros.core.funciones_catalogo import Funcion
+
 from .models import MENSAJE_ULTIMO_ADMIN
 from .models import Estudio
 from .models import RolEstudio
@@ -53,6 +56,9 @@ MENSAJE_ULTIMO_SUPERUSUARIO = (
 MENSAJE_ULTIMO_ESTUDIO_ACTIVO = "El sistema debe tener al menos un estudio activo."
 MENSAJE_CLIENTE_PRIVILEGIOS = (
     "Un usuario de tipo cliente no puede ser superusuario ni staff."
+)
+MENSAJE_PORTAL_CLIENTES_DESACTIVADO = (
+    "El módulo «Portal de clientes» se encuentra desactivado para este estudio."
 )
 
 
@@ -154,6 +160,8 @@ def crear_usuario_en_estudio(  # noqa: PLR0913
 ) -> User:
     """Crea un usuario dentro del estudio con clave inicial o invitación por email."""
     if tipo == TipoUsuario.CLIENTE:
+        if not funcion_activa(Funcion.PORTAL_CLIENTES.value, estudio=estudio):
+            raise ValidationError(MENSAJE_PORTAL_CLIENTES_DESACTIVADO)
         contacto_validado: Contacto | None = _validar_contacto_para_cliente(
             estudio=estudio,
             contacto=contacto,
@@ -229,6 +237,11 @@ def actualizar_usuario_en_estudio(  # noqa: PLR0913
     """Actualiza datos, tipo, rol y ajustes de permisos de un usuario del estudio."""
     tipo_final = tipo if tipo is not None else usuario.tipo
     if tipo_final == TipoUsuario.CLIENTE:
+        if not usuario.es_cliente and not funcion_activa(
+            Funcion.PORTAL_CLIENTES.value,
+            estudio=usuario.estudio,
+        ):
+            raise ValidationError(MENSAJE_PORTAL_CLIENTES_DESACTIVADO)
         contacto_validado: Contacto | None = _validar_contacto_para_cliente(
             estudio=usuario.estudio,
             contacto=contacto,
@@ -434,6 +447,11 @@ def actualizar_usuario_global(  # noqa: PLR0913
     if tipo == TipoUsuario.CLIENTE:
         if is_superuser or is_staff:
             raise ValidationError(MENSAJE_CLIENTE_PRIVILEGIOS)
+        if not objetivo.es_cliente and not funcion_activa(
+            Funcion.PORTAL_CLIENTES.value,
+            estudio=estudio,
+        ):
+            raise ValidationError(MENSAJE_PORTAL_CLIENTES_DESACTIVADO)
         contacto_validado: Contacto | None = _validar_contacto_para_cliente(
             estudio=estudio,
             contacto=contacto,

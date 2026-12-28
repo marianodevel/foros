@@ -30,7 +30,7 @@
       <h1 class="h3 mb-0">{{ causa.caratula|default:"Sin carátula" }}</h1>
     </div>
     <div class="d-flex flex-wrap gap-2">
-      {% if "tablero.ver" in permisos_usuario %}
+      {% if "tablero" in funciones_activas and "tablero.ver" in permisos_usuario %}
         <a class="btn btn-outline-primary btn-sm"
            href="{% url 'core:tablero_causas' %}?causa={{ causa.pk }}">
           <i class="bi bi-kanban me-1" aria-hidden="true"></i>Ver en tablero
@@ -57,7 +57,7 @@
           <div class="causa-meta-label">Juzgado</div>
           <div class="causa-meta-value">
             {% if causa.juzgado %}
-              {% if es_cliente %}
+              {% if es_cliente or "contactos" not in funciones_activas %}
                 {{ causa.juzgado.nombre }}
               {% else %}
                 <a href="{% url 'contactos:detalle' causa.juzgado.pk %}" class="text-decoration-none">
@@ -77,7 +77,7 @@
           <div class="causa-meta-label">Organismo</div>
           <div class="causa-meta-value">
             {% if causa.organismo %}
-              {% if es_cliente %}
+              {% if es_cliente or "contactos" not in funciones_activas %}
                 {{ causa.organismo.nombre }}
               {% else %}
                 <a href="{% url 'contactos:detalle' causa.organismo.pk %}" class="text-decoration-none">
@@ -135,38 +135,43 @@
   </section>
 
   <!-- Navegación por pestañas -->
+  {% if mostrar_tab_movimientos or mostrar_tab_eventos or mostrar_tab_pendientes or mostrar_tab_contactos %}
   <ul class="nav nav-tabs" id="causaTabs" role="tablist">
-    <li class="nav-item" role="presentation">
-      <button class="nav-link {% if tab_inicial == 'movimientos' %}active{% endif %}"
-              id="tab-btn-movimientos"
-              data-bs-toggle="tab"
-              data-bs-target="#tab-movimientos"
-              data-tab-hash="movimientos"
-              type="button"
-              role="tab"
-              aria-controls="tab-movimientos"
-              aria-selected="{% if tab_inicial == 'movimientos' %}true{% else %}false{% endif %}">
-        <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Movimientos
-        <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ movimientos|length }}</span>
-      </button>
-    </li>
-    <li class="nav-item" role="presentation">
-      <button class="nav-link {% if tab_inicial == 'eventos' %}active{% endif %}"
-              id="tab-btn-eventos"
-              data-bs-toggle="tab"
-              data-bs-target="#tab-eventos"
-              data-tab-hash="eventos"
-              type="button"
-              role="tab"
-              aria-controls="tab-eventos"
-              aria-selected="{% if tab_inicial == 'eventos' %}true{% else %}false{% endif %}">
-        <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Eventos
-        <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ eventos|length }}</span>
-      </button>
-    </li>
-    {% if not es_cliente %}
+    {% if mostrar_tab_movimientos %}
       <li class="nav-item" role="presentation">
-        <button class="nav-link"
+        <button class="nav-link {% if tab_inicial == 'movimientos' %}active{% endif %}"
+                id="tab-btn-movimientos"
+                data-bs-toggle="tab"
+                data-bs-target="#tab-movimientos"
+                data-tab-hash="movimientos"
+                type="button"
+                role="tab"
+                aria-controls="tab-movimientos"
+                aria-selected="{% if tab_inicial == 'movimientos' %}true{% else %}false{% endif %}">
+          <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Movimientos
+          <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ movimientos|length }}</span>
+        </button>
+      </li>
+    {% endif %}
+    {% if mostrar_tab_eventos %}
+      <li class="nav-item" role="presentation">
+        <button class="nav-link {% if tab_inicial == 'eventos' %}active{% endif %}"
+                id="tab-btn-eventos"
+                data-bs-toggle="tab"
+                data-bs-target="#tab-eventos"
+                data-tab-hash="eventos"
+                type="button"
+                role="tab"
+                aria-controls="tab-eventos"
+                aria-selected="{% if tab_inicial == 'eventos' %}true{% else %}false{% endif %}">
+          <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Eventos
+          <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ eventos|length }}</span>
+        </button>
+      </li>
+    {% endif %}
+    {% if mostrar_tab_pendientes %}
+      <li class="nav-item" role="presentation">
+        <button class="nav-link {% if tab_inicial == 'pendientes' %}active{% endif %}"
                 id="tab-btn-pendientes"
                 data-bs-toggle="tab"
                 data-bs-target="#tab-pendientes"
@@ -174,7 +179,7 @@
                 type="button"
                 role="tab"
                 aria-controls="tab-pendientes"
-                aria-selected="false">
+                aria-selected="{% if tab_inicial == 'pendientes' %}true{% else %}false{% endif %}">
           <i class="bi bi-kanban me-1" aria-hidden="true"></i>Pendientes
           {% if pendientes_activos_count %}
             <span class="badge rounded-pill badge-pendientes-nord ms-1 tabular-nums"
@@ -185,8 +190,10 @@
           {% endif %}
         </button>
       </li>
+    {% endif %}
+    {% if mostrar_tab_contactos %}
       <li class="nav-item" role="presentation">
-        <button class="nav-link"
+        <button class="nav-link {% if tab_inicial == 'contactos' %}active{% endif %}"
                 id="tab-btn-contactos"
                 data-bs-toggle="tab"
                 data-bs-target="#tab-contactos"
@@ -194,7 +201,7 @@
                 type="button"
                 role="tab"
                 aria-controls="tab-contactos"
-                aria-selected="false">
+                aria-selected="{% if tab_inicial == 'contactos' %}true{% else %}false{% endif %}">
           <i class="bi bi-people me-1" aria-hidden="true"></i>Contactos
           <span class="badge rounded-pill bg-body-secondary text-body border ms-1 tabular-nums">{{ vinculos|length }}</span>
         </button>
@@ -204,6 +211,7 @@
 
   <!-- Contenido de las pestañas -->
   <div class="tab-content bg-body border border-top-0 rounded-bottom p-3 p-md-4 shadow-sm" id="causaTabsContent">
+    {% if mostrar_tab_movimientos %}
     <!-- Pestaña 1: Movimientos del sistema externo -->
     <div class="tab-pane fade {% if tab_inicial == 'movimientos' %}show active{% endif %}"
          id="tab-movimientos"
@@ -257,7 +265,9 @@
         </div>
       {% endif %}
     </div>
+    {% endif %}
 
+    {% if mostrar_tab_eventos %}
     <!-- Pestaña 2: Eventos -->
     <div class="tab-pane fade {% if tab_inicial == 'eventos' %}show active{% endif %}"
          id="tab-eventos"
@@ -312,10 +322,11 @@
         </table>
       </div>
     </div>
+    {% endif %}
 
-    {% if not es_cliente %}
+    {% if mostrar_tab_pendientes %}
     <!-- Pestaña 3: Pendientes del Tablero -->
-    <div class="tab-pane fade"
+    <div class="tab-pane fade {% if tab_inicial == 'pendientes' %}show active{% endif %}"
          id="tab-pendientes"
          role="tabpanel"
          aria-labelledby="tab-btn-pendientes"
@@ -354,9 +365,11 @@
         </div>
       {% endif %}
     </div>
+    {% endif %}
 
+    {% if mostrar_tab_contactos %}
     <!-- Pestaña 4: Contactos -->
-    <div class="tab-pane fade"
+    <div class="tab-pane fade {% if tab_inicial == 'contactos' %}show active{% endif %}"
          id="tab-contactos"
          role="tabpanel"
          aria-labelledby="tab-btn-contactos"
@@ -455,6 +468,7 @@
     </div>
     {% endif %}
   </div>
+  {% endif %}
 {% endblock content %}
 
 {% block modal %}

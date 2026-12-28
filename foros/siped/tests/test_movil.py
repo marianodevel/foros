@@ -381,6 +381,11 @@ class TestVistasMoviles:
             fecha_presentacion=timezone.now(),
         )
 
+        # Precalienta la caché de funciones para medir solo consultas por novedad.
+        from foros.core.funciones import funciones_activas  # noqa: PLC0415
+
+        funciones_activas()
+
         with CaptureQueriesContext(connection) as una_novedad:
             cliente_movil.get(reverse("siped:movel_novedades"))
 

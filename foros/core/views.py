@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import F
 from django.db.models import Q
@@ -21,6 +22,9 @@ from .constants import EstadoCausa
 from .forms import CausaContactoForm
 from .forms import CausaForm
 from .forms import CuentaExternaForm
+from .funciones import funciones_activas
+from .funciones import requiere_funcion
+from .funciones_catalogo import Funcion
 from .models import Causa
 from .models import CausaContacto
 from .models import CuentaExterna
@@ -28,9 +32,13 @@ from .permisos import causas_visibles
 from .permisos import exigir_permiso
 from .permisos import puede_autorizar_clientes
 from .permisos import requiere_permiso
+from .sistemas import items_menu_sistemas
 from .sistemas import obtener_detalle_y_movimientos
 
 POR_PAGINA = 20
+MENSAJE_SIN_SISTEMAS_EXTERNOS = (
+    "No hay sistemas externos activos para este estudio."
+)
 
 ORDEN_DEFECTO = "movimiento_desc"
 # clave: (etiqueta para el selector, campos de ``order_by``)
@@ -58,6 +66,7 @@ def _ordenar_causas(causas, orden: str):
     return causas.order_by(*campos)
 
 
+@requiere_funcion(Funcion.CAUSAS.value)
 @requiere_permiso(PermisoEstudio.CAUSAS_VER.value)
 def causa_lista(request):
     visibles = causas_visibles(request.user)
@@ -139,6 +148,7 @@ def _contexto_contactos(
     }
 
 
+@requiere_funcion(Funcion.CAUSAS.value)
 @requiere_permiso(PermisoEstudio.CAUSAS_VER.value)
 def causa_detalle(request, pk: int):
     causa = get_object_or_404(
@@ -150,45 +160,95 @@ def causa_detalle(request, pk: int):
         ),
         pk=pk,
     )
+    activas = funciones_activas(request.user.estudio)
     detalle_externo, movimientos = obtener_detalle_y_movimientos(causa)
+    if causa.sistema_id and detalle_externo is None:
+        mostrar_tab_movimientos = False
+    else:
+        mostrar_tab_movimientos = bool(detalle_externo) or bool(
+            items_menu_sistemas(estudio=request.user.estudio),
+        )
+    mostrar_tab_eventos = Funcion.AGENDA.value in activas
+    mostrar_tab_pendientes = (not request.user.es_cliente) and (
+        Funcion.TABLERO.value in activas
+    )
+    mostrar_tab_contactos = (not request.user.es_cliente) and (
+        Funcion.CONTACTOS.value in activas
+    )
+    eventos = list(causa.eventos.order_by("inicio")) if mostrar_tab_eventos else []
+
+    if detalle_externo and mostrar_tab_movimientos:
+        tab_inicial = "movimientos"
+    elif mostrar_tab_eventos:
+        tab_inicial = "eventos"
+    elif mostrar_tab_pendientes:
+        tab_inicial = "pendientes"
+    elif mostrar_tab_contactos:
+        tab_inicial = "contactos"
+    elif mostrar_tab_movimientos:
+        tab_inicial = "movimientos"
+    else:
+        tab_inicial = ""
+
     if request.user.es_cliente:
         contexto = {
             "causa": causa,
             "vinculos": [],
             "form_contacto": None,
             "usuarios": [],
-            "eventos": list(causa.eventos.order_by("inicio")),
+            "eventos": eventos,
             "pendientes": [],
             "pendientes_activos_count": 0,
             "detalle_externo": detalle_externo,
             "movimientos": movimientos,
-            "tab_inicial": "movimientos" if detalle_externo else "eventos",
+            "mostrar_tab_movimientos": mostrar_tab_movimientos,
+            "mostrar_tab_eventos": mostrar_tab_eventos,
+            "mostrar_tab_pendientes": False,
+            "mostrar_tab_contactos": False,
+            "tab_inicial": tab_inicial,
             "es_cliente": True,
             "puede_autorizar_clientes": False,
         }
         return render(request, "core/causa_detalle.html", contexto)
 
-    contexto = _contexto_contactos(causa, usuario=request.user)
-    pendientes = list(
-        causa.celdas_tablero.order_by(
-            "orden",
-            F("fecha").asc(nulls_last=True),
-            "creado",
-        ),
+    if mostrar_tab_contactos:
+        contexto = _contexto_contactos(causa, usuario=request.user)
+    else:
+        contexto = {
+            "causa": causa,
+            "vinculos": [],
+            "form_contacto": None,
+            "puede_autorizar_clientes": False,
+        }
+    pendientes = (
+        list(
+            causa.celdas_tablero.order_by(
+                "orden",
+                F("fecha").asc(nulls_last=True),
+                "creado",
+            ),
+        )
+        if mostrar_tab_pendientes
+        else []
     )
     contexto["usuarios"] = list(causa.usuarios.select_related("usuario"))
-    contexto["eventos"] = list(causa.eventos.order_by("inicio"))
+    contexto["eventos"] = eventos
     contexto["pendientes"] = pendientes
     contexto["pendientes_activos_count"] = sum(
         1 for p in pendientes if p.color == ColorTablero.ROJO
     )
     contexto["detalle_externo"] = detalle_externo
     contexto["movimientos"] = movimientos
-    contexto["tab_inicial"] = "movimientos" if detalle_externo else "eventos"
+    contexto["mostrar_tab_movimientos"] = mostrar_tab_movimientos
+    contexto["mostrar_tab_eventos"] = mostrar_tab_eventos
+    contexto["mostrar_tab_pendientes"] = mostrar_tab_pendientes
+    contexto["mostrar_tab_contactos"] = mostrar_tab_contactos
+    contexto["tab_inicial"] = tab_inicial
     contexto["es_cliente"] = False
     return render(request, "core/causa_detalle.html", contexto)
 
 
+@requiere_funcion(Funcion.CAUSAS.value)
 @login_required
 def causa_formulario(request, pk: int | None = None):
     permiso_req = (
@@ -226,6 +286,7 @@ def causa_formulario(request, pk: int | None = None):
     return render(request, "core/causa_formulario.html", contexto)
 
 
+@requiere_funcion(Funcion.CAUSAS.value)
 @requiere_permiso(PermisoEstudio.CAUSAS_ELIMINAR.value)
 def causa_eliminar(request, pk: int):
     causa = get_object_or_404(causas_visibles(request.user), pk=pk)
@@ -246,6 +307,8 @@ def causa_eliminar(request, pk: int):
     )
 
 
+@requiere_funcion(Funcion.CAUSAS.value)
+@requiere_funcion(Funcion.CONTACTOS.value)
 @requiere_permiso(PermisoEstudio.CAUSAS_EDITAR.value)
 @require_POST
 def causa_contacto_agregar(request, pk: int):
@@ -265,6 +328,8 @@ def causa_contacto_agregar(request, pk: int):
     return redirect("core:causa_detalle", pk=causa.pk)
 
 
+@requiere_funcion(Funcion.CAUSAS.value)
+@requiere_funcion(Funcion.CONTACTOS.value)
 @requiere_permiso(PermisoEstudio.CAUSAS_EDITAR.value)
 @require_POST
 def causa_contacto_quitar(request, pk: int, vinculo_pk: int):
@@ -281,6 +346,7 @@ def causa_contacto_quitar(request, pk: int, vinculo_pk: int):
     return redirect("core:causa_detalle", pk=causa.pk)
 
 
+@requiere_funcion(Funcion.PORTAL_CLIENTES.value)
 @requiere_permiso(PermisoEstudio.CAUSAS_AUTORIZAR_CLIENTES.value)
 @require_POST
 def causa_contacto_autorizar(request, pk: int, vinculo_pk: int):
@@ -325,7 +391,9 @@ def causa_contacto_autorizar(request, pk: int, vinculo_pk: int):
 
 @login_required
 def cuentas(request):
-    form = CuentaExternaForm(request.POST or None)
+    if not items_menu_sistemas(estudio=request.user.estudio):
+        raise PermissionDenied(MENSAJE_SIN_SISTEMAS_EXTERNOS)
+    form = CuentaExternaForm(request.POST or None, usuario=request.user)
     if request.method == "POST" and form.is_valid():
         cuenta = form.save(commit=False)
         cuenta.usuario = request.user
@@ -333,12 +401,19 @@ def cuentas(request):
         messages.success(request, "Cuenta externa agregada.")
         return redirect("core:cuentas")
 
+    habilitados = {
+        item.codigo for item in items_menu_sistemas(estudio=request.user.estudio)
+    }
+    cuentas_usuario = list(request.user.cuentas_externas.select_related("sistema"))
+    for item in cuentas_usuario:
+        item.sistema_habilitado = item.sistema.codigo in habilitados
+
     return render(
         request,
         "core/cuentas.html",
         {
             "form": form,
-            "cuentas": request.user.cuentas_externas.select_related("sistema"),
+            "cuentas": cuentas_usuario,
         },
     )
 
@@ -346,6 +421,8 @@ def cuentas(request):
 @login_required
 @require_POST
 def cuenta_eliminar(request, pk: int):
+    if not items_menu_sistemas(estudio=request.user.estudio):
+        raise PermissionDenied(MENSAJE_SIN_SISTEMAS_EXTERNOS)
     CuentaExterna.objects.filter(pk=pk, usuario=request.user).delete()
     messages.success(request, "Cuenta externa eliminada.")
     return redirect("core:cuentas")

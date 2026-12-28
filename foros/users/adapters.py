@@ -4,7 +4,9 @@ import typing
 
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
-from django.conf import settings
+
+from foros.core.funciones import funcion_activa
+from foros.core.funciones_catalogo import Funcion
 
 if typing.TYPE_CHECKING:
     from allauth.socialaccount.models import SocialLogin
@@ -15,7 +17,7 @@ if typing.TYPE_CHECKING:
 
 class AccountAdapter(DefaultAccountAdapter):
     def is_open_for_signup(self, request: HttpRequest) -> bool:
-        return getattr(settings, "ACCOUNT_ALLOW_REGISTRATION", True)
+        return funcion_activa(Funcion.REGISTRO_PUBLICO.value)
 
     def authenticate(self, request: HttpRequest, **credentials: typing.Any):
         user = super().authenticate(request, **credentials)
@@ -31,7 +33,7 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         request: HttpRequest,
         sociallogin: SocialLogin,
     ) -> bool:
-        return getattr(settings, "ACCOUNT_ALLOW_REGISTRATION", True)
+        return funcion_activa(Funcion.REGISTRO_PUBLICO.value)
 
     def populate_user(
         self,

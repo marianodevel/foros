@@ -15,6 +15,9 @@ from foros.contactos.constants import TipoContacto
 from foros.contactos.models import Contacto
 from foros.users.permisos_catalogo import PermisoEstudio
 
+from .funciones import funcion_activa
+from .funciones import mensaje_funcion_desactivada
+from .funciones_catalogo import Funcion
 from .models import Causa
 
 if TYPE_CHECKING:
@@ -62,8 +65,23 @@ def requiere_superusuario(view_func):
     return _wrapped
 
 
+def requiere_administrador_estudio(view_func):
+    """Decorador que exige sesión iniciada de un administrador del estudio."""
+
+    @login_required
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not (request.user.is_active and request.user.es_administrador_estudio()):
+            raise PermissionDenied
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
+
+
 def causas_visibles(usuario: User | AnonymousUser):
     if not tiene_permiso(usuario, PermisoEstudio.CAUSAS_VER.value):
+        return Causa.objects.none()
+    if not funcion_activa(Funcion.CAUSAS.value, estudio=usuario.estudio_id):
         return Causa.objects.none()
     if usuario.es_cliente:
         if not usuario.contacto_id:
@@ -84,17 +102,23 @@ def mis_causas(usuario: User | AnonymousUser):
 def contactos_visibles(usuario: User | AnonymousUser):
     if not tiene_permiso(usuario, PermisoEstudio.CONTACTOS_VER.value):
         return Contacto.objects.none()
+    if not funcion_activa(Funcion.CONTACTOS.value, estudio=usuario.estudio_id):
+        return Contacto.objects.none()
     return Contacto.objects.filter(estudio_id=usuario.estudio_id)
 
 
 def eventos_visibles(usuario: User | AnonymousUser):
     if not tiene_permiso(usuario, PermisoEstudio.AGENDA_VER.value):
         return Evento.objects.none()
+    if not funcion_activa(Funcion.AGENDA.value, estudio=usuario.estudio_id):
+        return Evento.objects.none()
     return Evento.objects.filter(causa__estudio_id=usuario.estudio_id)
 
 
 def citas_visibles(usuario: User | AnonymousUser):
     if not tiene_permiso(usuario, PermisoEstudio.AGENDA_VER.value):
+        return Cita.objects.none()
+    if not funcion_activa(Funcion.AGENDA.value, estudio=usuario.estudio_id):
         return Cita.objects.none()
     return Cita.objects.filter(estudio_id=usuario.estudio_id)
 
@@ -112,7 +136,13 @@ def puede_administrar_estudio(usuario: User | AnonymousUser) -> bool:
 
 
 def puede_autorizar_clientes(usuario: User | AnonymousUser) -> bool:
-    return tiene_permiso(usuario, PermisoEstudio.CAUSAS_AUTORIZAR_CLIENTES.value)
+    return tiene_permiso(
+        usuario,
+        PermisoEstudio.CAUSAS_AUTORIZAR_CLIENTES.value,
+    ) and funcion_activa(
+        Funcion.PORTAL_CLIENTES.value,
+        estudio=usuario.estudio_id,
+    )
 
 
 _ACCION_POR_METODO_HTTP: dict[str, str] = {
@@ -141,6 +171,45 @@ class NoEsCliente(BasePermission):
         )
 
 
+MAPA_MODULO_A_FUNCION: dict[str, str] = {
+    "causas": Funcion.CAUSAS.value,
+    "tablero": Funcion.TABLERO.value,
+    "agenda": Funcion.AGENDA.value,
+    "contactos": Funcion.CONTACTOS.value,
+}
+
+
+def _funcion_bloqueada_para_vista(estudio_id: int | None, view) -> str | None:
+    codigos = [Funcion.API_REST.value]
+    funcion_req = getattr(view, "funcion_requerida", None)
+    if funcion_req:
+        codigos.append(funcion_req)
+    modulo = getattr(view, "modulo_permiso", None)
+    if modulo in MAPA_MODULO_A_FUNCION:
+        codigos.append(MAPA_MODULO_A_FUNCION[modulo])
+    for codigo in codigos:
+        if not funcion_activa(codigo, estudio=estudio_id):
+            return codigo
+    return None
+
+
+class RequiereFuncionAPI(BasePermission):
+    """Exige que ``api_rest`` y la función del viewset estén activas."""
+
+    message = "El módulo solicitado se encuentra desactivado."
+
+    def has_permission(self, request, view) -> bool:
+        user = getattr(request, "user", None)
+        estudio_id = (
+            user.estudio_id if user is not None and user.is_authenticated else None
+        )
+        bloqueada = _funcion_bloqueada_para_vista(estudio_id, view)
+        if bloqueada is not None:
+            self.message = mensaje_funcion_desactivada(bloqueada)
+            return False
+        return True
+
+
 class PermisoModuloEstudio(BasePermission):
     """Permiso DRF basado en ``view.modulo_permiso`` y el método HTTP."""
 
@@ -149,6 +218,11 @@ class PermisoModuloEstudio(BasePermission):
     def has_permission(self, request, view) -> bool:
         user = request.user
         if not user or not user.is_authenticated or not user.is_active:
+            return False
+
+        bloqueada = _funcion_bloqueada_para_vista(user.estudio_id, view)
+        if bloqueada is not None:
+            self.message = mensaje_funcion_desactivada(bloqueada)
             return False
 
         mapa_metodo = getattr(view, "permisos_por_metodo", None)

@@ -11,6 +11,8 @@ from foros.agenda.calendario import construir_mes
 from foros.agenda.calendario import mes_desde
 from foros.agenda.fechas import parsear_fecha
 from foros.core.constants import ColorTablero
+from foros.core.funciones import funciones_activas
+from foros.core.funciones_catalogo import Funcion
 from foros.core.models import CeldaTablero
 from foros.core.permisos import causas_visibles
 from foros.core.permisos import tiene_permiso
@@ -35,17 +37,32 @@ def dashboard_view(request):
     """
     if request.user.es_cliente:
         return redirect("core:causa_lista")
-    causas = causas_visibles(request.user)
-    total_causas = causas.count()
-    causas_recientes = list(
-        causas.select_related("juzgado").order_by(
-            F("fecha_ult_mov").desc(nulls_last=True),
-            "-actualizado",
-            "-id",
-        )[:8],
-    )
 
-    if tiene_permiso(request.user, PermisoEstudio.TABLERO_VER.value):
+    activas = funciones_activas(request.user.estudio)
+    causas_activa = Funcion.CAUSAS.value in activas
+    tablero_activo = Funcion.TABLERO.value in activas
+    agenda_activa = Funcion.AGENDA.value in activas
+
+    if causas_activa:
+        causas = causas_visibles(request.user)
+        total_causas = causas.count()
+        causas_recientes = list(
+            causas.select_related("juzgado").order_by(
+                F("fecha_ult_mov").desc(nulls_last=True),
+                "-actualizado",
+                "-id",
+            )[:8],
+        )
+    else:
+        causas = None
+        total_causas = 0
+        causas_recientes = []
+
+    if (
+        tablero_activo
+        and causas is not None
+        and tiene_permiso(request.user, PermisoEstudio.TABLERO_VER.value)
+    ):
         pendientes_qs = (
             CeldaTablero.objects.filter(
                 causa__in=causas,
@@ -60,18 +77,24 @@ def dashboard_view(request):
     total_pendientes_tablero = pendientes_qs.count()
     pendientes_tablero = list(pendientes_qs[:6])
 
-    fecha = parsear_fecha(request.GET.get("fecha")) or timezone.localdate()
-    mes = request.GET.get("mes")
-    if not mes and request.GET.get("fecha"):
-        mes = fecha.strftime("%Y-%m")
-
-    context = {
-        "calendario": construir_mes(
+    if agenda_activa:
+        fecha = parsear_fecha(request.GET.get("fecha")) or timezone.localdate()
+        mes = request.GET.get("mes")
+        if not mes and request.GET.get("fecha"):
+            mes = fecha.strftime("%Y-%m")
+        calendario = construir_mes(
             *mes_desde(mes),
             request.user,
             fecha_seleccionada=fecha,
-        ),
-        "agenda_dia": construir_dia(request.user, fecha),
+        )
+        agenda_dia = construir_dia(request.user, fecha)
+    else:
+        calendario = None
+        agenda_dia = None
+
+    context = {
+        "calendario": calendario,
+        "agenda_dia": agenda_dia,
         "causas_recientes": causas_recientes,
         "total_causas": total_causas,
         "pendientes_tablero": pendientes_tablero,
