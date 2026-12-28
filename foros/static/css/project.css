@@ -121,6 +121,17 @@ h1, h2, h3, h4, h5, .h1, .h2, .h3, .h4, .h5 {
   letter-spacing: 0.02em;
 }
 
+.navbar-foros .navbar-brand-logo {
+  display: block;
+  height: 28px;
+  width: auto;
+  transition: opacity 0.15s ease;
+}
+
+.navbar-foros .navbar-brand:hover .navbar-brand-logo {
+  opacity: 0.88;
+}
+
 .navbar-foros .nav-link {
   color: var(--nord4);
 }

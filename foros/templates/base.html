@@ -29,7 +29,10 @@
     <meta name="description"
           content="Sistema de gestión de estudios jurídicos Open Source" />
     <meta name="author" content="Mariano Bustos" />
-    <link rel="icon" href="{% static 'images/favicons/favicon.ico' %}" />
+    <meta name="theme-color" content="#2e3440" />
+    <link rel="icon" href="{% static 'images/favicons/favicon.ico' %}" sizes="32x32" />
+    <link rel="icon" href="{% static 'images/favicons/favicon.svg' %}" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="{% static 'images/favicons/apple-touch-icon.png' %}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet"
@@ -82,7 +85,15 @@
                     aria-label="Alternar navegación">
               <span class="navbar-toggler-icon" aria-hidden="true"></span>
             </button>
-            <a class="navbar-brand" href="{% url 'home' %}">foros</a>
+            <a class="navbar-brand d-inline-flex align-items-center py-0"
+               href="{% url 'home' %}"
+               aria-label="forOS — Inicio">
+              <img src="{% static 'images/logo-foros.svg' %}"
+                   alt="forOS"
+                   class="navbar-brand-logo"
+                   width="85"
+                   height="28" />
+            </a>
             <div class="collapse navbar-collapse" id="navbarSupportedContent">
               <ul class="navbar-nav me-auto">
                 {% if request.user.is_authenticated %}
