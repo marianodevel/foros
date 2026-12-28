@@ -4,6 +4,8 @@ from .models import Causa
 from .models import CausaContacto
 from .models import CausaUsuario
 from .models import CuentaExterna
+from .models import EstadoFuncionEstudio
+from .models import EstadoFuncionGlobal
 from .models import RolContacto
 from .models import SistemaExterno
 
@@ -50,3 +52,24 @@ class CuentaExternaAdmin(admin.ModelAdmin):
     list_filter = ["sistema", "activo"]
     search_fields = ["usuario__username", "identificador"]
     autocomplete_fields = ["usuario", "sistema"]
+
+
+@admin.register(EstadoFuncionGlobal)
+class EstadoFuncionGlobalAdmin(admin.ModelAdmin):
+    list_display = ["codigo", "activa", "motivo", "actualizado"]
+    list_filter = ["activa"]
+    search_fields = ["codigo", "motivo"]
+
+
+@admin.register(EstadoFuncionEstudio)
+class EstadoFuncionEstudioAdmin(admin.ModelAdmin):
+    list_display = [
+        "estudio",
+        "codigo",
+        "habilitada_sistema",
+        "activa_estudio",
+        "actualizado",
+    ]
+    list_filter = ["codigo", "habilitada_sistema", "activa_estudio", "estudio"]
+    search_fields = ["estudio__nombre", "codigo"]
+    autocomplete_fields = ["estudio"]

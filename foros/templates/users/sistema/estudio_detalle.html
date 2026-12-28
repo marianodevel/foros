@@ -109,4 +109,73 @@
       </div>
     </div>
   </div>
+
+  <div class="card mt-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h3 class="h6 mb-0">Funciones del estudio (Plan)</h3>
+      <a class="small text-decoration-none" href="{% url 'sistema:funciones_lista' %}">Ver estado global</a>
+    </div>
+    <div class="table-responsive border-0 rounded-0 shadow-none">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Módulo</th>
+            <th>Plan del estudio</th>
+            <th>Preferencia del estudio</th>
+            <th>Estado efectivo</th>
+            <th class="text-end">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for est in funciones_estudio %}
+            {% with def=est.definicion %}
+              <tr class="{% if not est.activa %}opacity-75{% endif %}">
+                <td>
+                  <div class="fw-medium">{{ def.nombre }}</div>
+                  <div class="small font-mono-data text-body-secondary">{{ def.codigo }}</div>
+                </td>
+                <td>
+                  {% if est.habilitada_sistema %}
+                    <span class="badge text-bg-success">Incluida</span>
+                  {% else %}
+                    <span class="badge text-bg-danger">Excluida del plan</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if est.activa_estudio %}
+                    <span class="badge text-bg-light border text-body">Activa</span>
+                  {% else %}
+                    <span class="badge text-bg-secondary">Desactivada por el estudio</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if est.activa %}
+                    <span class="badge text-bg-success">Activa</span>
+                  {% else %}
+                    <span class="badge text-bg-secondary">{{ est.etiqueta_motivo }}</span>
+                  {% endif %}
+                </td>
+                <td class="text-end text-nowrap">
+                  <form method="post"
+                        action="{% url 'sistema:estudio_funcion_cambiar_plan' estudio.pk def.codigo %}"
+                        class="d-inline">
+                    {% csrf_token %}
+                    {% if est.habilitada_sistema %}
+                      <button type="submit" class="btn btn-outline-danger btn-sm">
+                        Excluir del plan
+                      </button>
+                    {% else %}
+                      <button type="submit" class="btn btn-outline-success btn-sm">
+                        Incluir en plan
+                      </button>
+                    {% endif %}
+                  </form>
+                </td>
+              </tr>
+            {% endwith %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 {% endblock content %}

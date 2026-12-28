@@ -21,6 +21,8 @@ from foros.users.permisos_catalogo import PermisoEstudio
 
 from .constants import ColorTablero
 from .forms import CeldaTableroForm
+from .funciones import requiere_funcion
+from .funciones_catalogo import Funcion
 from .models import Causa
 from .models import CeldaTablero
 from .permisos import causas_visibles
@@ -44,6 +46,7 @@ def _causas_tablero_ordenadas(usuario):
     )
 
 
+@requiere_funcion(Funcion.TABLERO.value)
 @requiere_permiso(PermisoEstudio.TABLERO_VER.value)
 def tablero_causas(request):
     """Muestra el tablero de causas con una columna por causa."""
@@ -86,6 +89,7 @@ def _render_panel_oob(request, causa: Causa):
     )
 
 
+@requiere_funcion(Funcion.TABLERO.value)
 @requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_celda_crear(request, causa_pk: int):
@@ -112,6 +116,7 @@ def tablero_celda_crear(request, causa_pk: int):
     return redirect("core:tablero_causas")
 
 
+@requiere_funcion(Funcion.TABLERO.value)
 @requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_celda_editar(request, pk: int):
@@ -153,6 +158,7 @@ def tablero_celda_editar(request, pk: int):
     return redirect("core:tablero_causas")
 
 
+@requiere_funcion(Funcion.TABLERO.value)
 @requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_celda_eliminar(request, pk: int):
@@ -169,6 +175,8 @@ def tablero_celda_eliminar(request, pk: int):
     return redirect("core:tablero_causas")
 
 
+@requiere_funcion(Funcion.TABLERO.value)
+@requiere_funcion(Funcion.AGENDA.value)
 @requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_importar_eventos(request, causa_pk: int):
@@ -216,6 +224,7 @@ def tablero_importar_eventos(request, causa_pk: int):
     return redirect("core:tablero_causas")
 
 
+@requiere_funcion(Funcion.TABLERO.value)
 @requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_reordenar_columna(request, causa_pk: int):
@@ -237,6 +246,7 @@ def tablero_reordenar_columna(request, causa_pk: int):
     return redirect("core:tablero_causas")
 
 
+@requiere_funcion(Funcion.TABLERO.value)
 @requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_reordenar_celda(request, pk: int):
@@ -270,6 +280,7 @@ def tablero_reordenar_celda(request, pk: int):
     return redirect("core:tablero_causas")
 
 
+@requiere_funcion(Funcion.TABLERO.value)
 @requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_toggle_inactiva(request, causa_pk: int):
@@ -296,6 +307,7 @@ def _leer_orden_y_causa(request) -> tuple[list[int], int | None]:
     return orden, causa_pk
 
 
+@requiere_funcion(Funcion.TABLERO.value)
 @requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_reordenar_columnas_json(request):
@@ -316,6 +328,7 @@ def tablero_reordenar_columnas_json(request):
     return JsonResponse({"ok": True})
 
 
+@requiere_funcion(Funcion.TABLERO.value)
 @requiere_permiso(PermisoEstudio.TABLERO_EDITAR.value)
 @require_POST
 def tablero_reordenar_celdas_json(request):

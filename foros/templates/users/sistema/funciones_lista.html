@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Funciones — Panel del sistema{% endblock title %}
+
+{% block content %}
+  {% include "users/sistema/_tabs.html" %}
+
+  <div class="mb-3">
+    <h2 class="h5 mb-1">Funciones y módulos de la instancia</h2>
+    <p class="text-body-secondary small mb-0">
+      Control global de los módulos disponibles. Las funciones desactivadas por
+      <code>FOROS_FUNCIONES_DESHABILITADAS</code> en el entorno no pueden activarse desde este panel.
+    </p>
+  </div>
+
+  {% for grupo in grupos %}
+    <div class="card mb-4">
+      <div class="card-header">
+        <h3 class="h6 mb-0">{{ grupo.categoria }}</h3>
+      </div>
+      <div class="table-responsive border-0 rounded-0 shadow-none">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Módulo</th>
+              <th>Alcance</th>
+              <th>Dependencias</th>
+              <th>Estado efectivo</th>
+              <th class="text-end">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in grupo.items %}
+              {% with est=item.estado def=item.estado.definicion %}
+                <tr class="{% if not est.activa %}opacity-75{% endif %}">
+                  <td>
+                    <div class="fw-medium">{{ def.nombre }}</div>
+                    <div class="small text-body-secondary">{{ def.descripcion }}</div>
+                    <div class="small font-mono-data text-body-secondary">{{ def.codigo }}</div>
+                    {% if item.dependientes %}
+                      <div class="small text-body-secondary mt-1">
+                        Requerido por:
+                        {% for dep in item.dependientes %}{{ dep.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                      </div>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="badge text-bg-light border text-body">
+                      {% if def.es_por_estudio %}Global y por estudio{% else %}Solo global{% endif %}
+                    </span>
+                  </td>
+                  <td class="small">
+                    {% if def.dependencias %}
+                      {% for dep in def.dependencias %}{{ dep }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if est.deshabilitada_entorno %}
+                      <span class="badge text-bg-warning">Desactivada por entorno (.env)</span>
+                    {% elif est.activa %}
+                      <span class="badge text-bg-success">Activa</span>
+                    {% elif est.motivo_bloqueo == "dependencia" %}
+                      <span class="badge text-bg-secondary">Dependencia inactiva</span>
+                      <div class="small text-body-secondary mt-1">{{ est.etiqueta_motivo }}</div>
+                    {% else %}
+                      <span class="badge text-bg-secondary">Desactivada</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end text-nowrap">
+                    {% if est.deshabilitada_entorno %}
+                      <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                        Bloqueada por .env
+                      </button>
+                    {% else %}
+                      <form method="post"
+                            action="{% url 'sistema:funcion_cambiar_estado' def.codigo %}"
+                            class="d-inline">
+                        {% csrf_token %}
+                        {% if est.activa_global %}
+                          <button type="submit" class="btn btn-outline-danger btn-sm">
+                            Desactivar
+                          </button>
+                        {% else %}
+                          <button type="submit" class="btn btn-outline-success btn-sm">
+                            Activar
+                          </button>
+                        {% endif %}
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endwith %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endfor %}
+{% endblock content %}

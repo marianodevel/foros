@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Funciones — {{ estudio.nombre }}{% endblock title %}
+
+{% block content %}
+  {% include "users/estudio/_tabs.html" %}
+
+  <div class="mb-3">
+    <h2 class="h5 mb-1">Funciones habilitadas en {{ estudio.nombre }}</h2>
+    <p class="text-body-secondary small mb-0">
+      Podés activar o desactivar los módulos incluidos en tu plan. Los módulos
+      bloqueados por el sistema o fuera del plan requieren habilitación de un superusuario.
+    </p>
+  </div>
+
+  {% for grupo in grupos %}
+    <div class="card mb-4">
+      <div class="card-header">
+        <h3 class="h6 mb-0">{{ grupo.categoria }}</h3>
+      </div>
+      <div class="table-responsive border-0 rounded-0 shadow-none">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Módulo</th>
+              <th>Estado efectivo</th>
+              <th class="text-end">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for est in grupo.items %}
+              {% with def=est.definicion %}
+                <tr class="{% if not est.activa %}opacity-75{% endif %}">
+                  <td>
+                    <div class="fw-medium">{{ def.nombre }}</div>
+                    <div class="small text-body-secondary">{{ def.descripcion }}</div>
+                  </td>
+                  <td>
+                    {% if est.activa %}
+                      <span class="badge text-bg-success">Activa</span>
+                    {% else %}
+                      <span class="badge text-bg-secondary">{{ est.etiqueta_motivo }}</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end text-nowrap">
+                    {% if est.puede_editar_estudio %}
+                      {% if not est.activa_estudio and est.dependencias_inactivas %}
+                        <button type="button"
+                                class="btn btn-outline-secondary btn-sm"
+                                title="{{ est.etiqueta_motivo }}"
+                                disabled>
+                          {{ est.etiqueta_motivo }}
+                        </button>
+                      {% else %}
+                        <form method="post"
+                              action="{% url 'estudio:funcion_cambiar_estado' def.codigo %}"
+                              class="d-inline">
+                          {% csrf_token %}
+                          {% if est.activa_estudio %}
+                            <button type="submit" class="btn btn-outline-danger btn-sm">
+                              Desactivar
+                            </button>
+                          {% else %}
+                            <button type="submit" class="btn btn-outline-success btn-sm">
+                              Activar
+                            </button>
+                          {% endif %}
+                        </form>
+                      {% endif %}
+                    {% else %}
+                      <span class="small text-body-secondary">{{ est.etiqueta_motivo }}</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endwith %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endfor %}
+{% endblock content %}

@@ -5,6 +5,9 @@ from typing import Any
 from celery import shared_task
 from celery.utils.log import get_task_logger
 
+from foros.core.funciones import funcion_activa_para_identificador_externo
+from foros.core.funciones_catalogo import Funcion
+
 from .fases.descarga_publica import ejecutar_descarga_publica
 from .fases.polling_cambios import ejecutar_polling_usuario
 from .fases.polling_cambios import encolar_polling_cambios
@@ -18,6 +21,15 @@ from .push import enviar_resumen_push
 
 logger = get_task_logger(__name__)
 
+MENSAJE_SIPED_DESACTIVADO = "El módulo SIPED está desactivado."
+
+
+def _siped_activo(username: str) -> bool:
+    if funcion_activa_para_identificador_externo(Funcion.SIPED.value, username):
+        return True
+    logger.info("SIPED desactivado para %s; se omite la tarea.", username)
+    return False
+
 
 @shared_task(
     bind=True,
@@ -26,6 +38,8 @@ logger = get_task_logger(__name__)
     time_limit=3660,
 )
 def sincronizar_expedientes_task(self, cookies: dict, username: str) -> str:
+    if not _siped_activo(username):
+        return MENSAJE_SIPED_DESACTIVADO
     return ejecutar_sincronizacion_expedientes(cookies=cookies, username=username)
 
 
@@ -36,6 +50,8 @@ def sincronizar_expedientes_task(self, cookies: dict, username: str) -> str:
     time_limit=3660,
 )
 def sincronizar_movimientos_task(self, cookies: dict, username: str) -> str:
+    if not _siped_activo(username):
+        return MENSAJE_SIPED_DESACTIVADO
     return ejecutar_sincronizacion_movimientos(cookies=cookies, username=username)
 
 
@@ -46,6 +62,8 @@ def sincronizar_movimientos_task(self, cookies: dict, username: str) -> str:
     time_limit=3660,
 )
 def sincronizar_documentos_task(self, cookies: dict, username: str) -> str:
+    if not _siped_activo(username):
+        return MENSAJE_SIPED_DESACTIVADO
     return ejecutar_sincronizacion_documentos(cookies=cookies, username=username)
 
 
@@ -61,6 +79,8 @@ def sincronizacion_individual_task(
     nro_expediente: str,
     username: str,
 ) -> str:
+    if not _siped_activo(username):
+        return MENSAJE_SIPED_DESACTIVADO
     return ejecutar_sincronizacion_individual(
         cookies=cookies,
         nro_expediente_objetivo=nro_expediente,
@@ -75,6 +95,8 @@ def sincronizacion_individual_task(
     time_limit=3660,
 )
 def sincronizacion_publica_task(self, cookies: dict, username: str) -> dict[str, Any]:
+    if not _siped_activo(username):
+        return {"omitido": True, "motivo": MENSAJE_SIPED_DESACTIVADO}
     return ejecutar_sincronizacion_publica(cookies=cookies, username=username)
 
 
@@ -90,6 +112,8 @@ def busqueda_avanzada_task(
     username: str,
     filtros: dict[str, Any],
 ) -> dict[str, Any]:
+    if not _siped_activo(username):
+        return {"omitido": True, "motivo": MENSAJE_SIPED_DESACTIVADO}
     return ejecutar_busqueda_avanzada(
         cookies=cookies,
         username=username,
@@ -104,6 +128,8 @@ def busqueda_avanzada_task(
     time_limit=3660,
 )
 def descarga_publica_task(self, cookies: dict, link_detalle: str, username: str) -> str:
+    if not _siped_activo(username):
+        return MENSAJE_SIPED_DESACTIVADO
     return ejecutar_descarga_publica(
         cookies=cookies,
         link_detalle_objetivo=link_detalle,

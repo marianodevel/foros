@@ -13,6 +13,8 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 
+from foros.core.funciones import requiere_funcion
+from foros.core.funciones_catalogo import Funcion
 from foros.core.permisos import causas_visibles
 from foros.core.permisos import citas_visibles
 from foros.core.permisos import eventos_visibles
@@ -63,6 +65,7 @@ def _agrupar_por_dia(actividades):
     return grupos
 
 
+@requiere_funcion(Funcion.AGENDA.value)
 @requiere_permiso(PermisoEstudio.AGENDA_VER.value)
 def agenda_lista(request):
     rango = request.GET.get("rango", "pendientes").strip() or "pendientes"
@@ -140,6 +143,7 @@ def agenda_lista(request):
     return render(request, "agenda/lista.html", contexto)
 
 
+@requiere_funcion(Funcion.AGENDA.value)
 @requiere_permiso(PermisoEstudio.AGENDA_VER.value)
 def agenda_dia(request):
     """Fragmento con las actividades del día para el widget del dashboard."""
@@ -151,6 +155,7 @@ def agenda_dia(request):
     )
 
 
+@requiere_funcion(Funcion.AGENDA.value)
 @requiere_permiso(PermisoEstudio.AGENDA_VER.value)
 def evento_detalle(request, pk: int):
     evento = get_object_or_404(
@@ -160,6 +165,7 @@ def evento_detalle(request, pk: int):
     return render(request, "agenda/evento_detalle.html", {"evento": evento})
 
 
+@requiere_funcion(Funcion.AGENDA.value)
 @login_required
 def evento_formulario(request, pk: int | None = None):
     permiso_req = (
@@ -204,6 +210,7 @@ def evento_formulario(request, pk: int | None = None):
     return render(request, "agenda/formulario.html", contexto)
 
 
+@requiere_funcion(Funcion.AGENDA.value)
 @requiere_permiso(PermisoEstudio.AGENDA_ELIMINAR.value)
 def evento_eliminar(request, pk: int):
     evento = get_object_or_404(eventos_visibles(request.user), pk=pk)
@@ -222,6 +229,7 @@ def evento_eliminar(request, pk: int):
     )
 
 
+@requiere_funcion(Funcion.AGENDA.value)
 @requiere_permiso(PermisoEstudio.AGENDA_VER.value)
 def cita_detalle(request, pk: int):
     cita = get_object_or_404(
@@ -231,6 +239,7 @@ def cita_detalle(request, pk: int):
     return render(request, "agenda/cita_detalle.html", {"cita": cita})
 
 
+@requiere_funcion(Funcion.AGENDA.value)
 @login_required
 def cita_formulario(request, pk: int | None = None):
     permiso_req = (
@@ -261,6 +270,7 @@ def cita_formulario(request, pk: int | None = None):
     return render(request, "agenda/formulario.html", contexto)
 
 
+@requiere_funcion(Funcion.AGENDA.value)
 @requiere_permiso(PermisoEstudio.AGENDA_ELIMINAR.value)
 def cita_eliminar(request, pk: int):
     cita = get_object_or_404(citas_visibles(request.user), pk=pk)
@@ -279,6 +289,7 @@ def cita_eliminar(request, pk: int):
     )
 
 
+@requiere_funcion(Funcion.AGENDA.value)
 @requiere_permiso(PermisoEstudio.AGENDA_VER.value)
 def calendario(request):
     anio, mes = mes_desde(request.GET.get("mes"))

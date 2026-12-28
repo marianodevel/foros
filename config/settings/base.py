@@ -150,6 +150,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "foros.users.middleware.ExpiracionUsuarioClienteMiddleware",
+    "foros.core.middleware.FuncionesMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware",
 ]
@@ -399,3 +400,10 @@ SPECTACULAR_SETTINGS = {
 }
 # Your stuff...
 # ------------------------------------------------------------------------------
+# FUNCIONES / FEATURE FLAGS
+# ------------------------------------------------------------------------------
+FOROS_FUNCIONES_DESHABILITADAS = [
+    codigo.strip().lower()
+    for codigo in env.list("FOROS_FUNCIONES_DESHABILITADAS", default=[])
+    if codigo.strip()
+]

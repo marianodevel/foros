@@ -15,11 +15,14 @@ from foros.contactos.models import Contacto
 from foros.contactos.models import Secretaria
 from foros.users.models import Estudio
 
+from .funciones import funcion_activa
+from .funciones_catalogo import FUNCIONES_POR_SISTEMA_EXTERNO
 from .models import Causa
 from .models import CausaUsuario
 from .models import CuentaExterna
 from .models import SistemaExterno
 from .sistemas import DatosCausaExterna
+from .sistemas import _sistema_habilitado
 from .sistemas import obtener_proveedor
 
 if TYPE_CHECKING:
@@ -30,9 +33,13 @@ ORIGEN_SIPED_PRIVADO = "PRIVADO"
 
 
 def obtener_sistema(codigo: str, *, nombre: str) -> SistemaExterno:
+    codigo_funcion = FUNCIONES_POR_SISTEMA_EXTERNO.get(codigo)
+    activo_inicial = (
+        funcion_activa(codigo_funcion, usar_cache=False) if codigo_funcion else True
+    )
     sistema, _ = SistemaExterno.objects.get_or_create(
         codigo=codigo,
-        defaults={"nombre": nombre},
+        defaults={"nombre": nombre, "activo": activo_inicial},
     )
     return sistema
 
@@ -178,7 +185,12 @@ def espejar_expediente(
 
 def espejar_expedientes_de_cuenta(cuenta: CuentaExterna) -> int:
     """Delega en el proveedor registrado del sistema el re-espejo por cuenta."""
-    if not cuenta.activo:
+    if not cuenta.activo or not cuenta.sistema.activo:
+        return 0
+    if not _sistema_habilitado(
+        cuenta.sistema.codigo,
+        estudio=cuenta.usuario.estudio_id,
+    ):
         return 0
     proveedor = obtener_proveedor(cuenta.sistema.codigo)
     if proveedor is None:

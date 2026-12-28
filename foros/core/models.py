@@ -16,6 +16,7 @@ from foros.contactos.constants import TipoContacto
 
 from .constants import ColorTablero
 from .constants import TipoCausa
+from .funciones_catalogo import Funcion
 
 
 class RegistroAuditado(models.Model):
@@ -315,3 +316,81 @@ class CeldaTablero(RegistroAuditado):
 
     def __str__(self) -> str:
         return f"{self.titulo} ({self.get_color_display()})"
+
+
+class EstadoFuncionGlobal(models.Model):
+    """Estado global (instancia) de un módulo funcional."""
+
+    codigo = models.CharField(
+        _("código"),
+        max_length=50,
+        choices=Funcion.choices,
+        unique=True,
+    )
+    activa = models.BooleanField(_("activa"), default=True)
+    motivo = models.CharField(_("motivo"), max_length=255, blank=True)
+    actualizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name=_("actualizado por"),
+    )
+    actualizado = models.DateTimeField(_("actualizado"), auto_now=True)
+
+    class Meta:
+        verbose_name = _("estado global de función")
+        verbose_name_plural = _("estados globales de funciones")
+        ordering = ["codigo"]
+
+    def __str__(self) -> str:
+        estado = "activa" if self.activa else "desactivada"
+        return f"{self.codigo} ({estado})"
+
+
+class EstadoFuncionEstudio(models.Model):
+    """Configuración por estudio de un módulo funcional (plan y preferencia)."""
+
+    estudio = models.ForeignKey(
+        "users.Estudio",
+        on_delete=models.CASCADE,
+        related_name="estados_funciones",
+        verbose_name=_("estudio"),
+    )
+    codigo = models.CharField(
+        _("código"),
+        max_length=50,
+        choices=Funcion.choices,
+    )
+    habilitada_sistema = models.BooleanField(
+        _("habilitada por el sistema"),
+        default=True,
+    )
+    activa_estudio = models.BooleanField(
+        _("activa en el estudio"),
+        default=True,
+    )
+    actualizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name=_("actualizado por"),
+    )
+    actualizado = models.DateTimeField(_("actualizado"), auto_now=True)
+
+    class Meta:
+        verbose_name = _("estado de función por estudio")
+        verbose_name_plural = _("estados de funciones por estudio")
+        ordering = ["estudio", "codigo"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["estudio", "codigo"],
+                name="estado_funcion_estudio_unico",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.estudio} · {self.codigo}"

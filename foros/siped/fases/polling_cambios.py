@@ -11,6 +11,10 @@ from django.db.models import Q
 from django.utils import timezone
 from requests.utils import dict_from_cookiejar
 
+from foros.core.funciones import funcion_activa
+from foros.core.funciones import funcion_activa_para_identificador_externo
+from foros.core.funciones_catalogo import Funcion
+
 from .. import constants
 from .. import gestor_almacenamiento
 from .. import scraper_tasks
@@ -42,6 +46,10 @@ def encolar_polling_cambios() -> int:
     La dispersión aleatoria (``countdown``) evita que todas las cuentas
     consulten la intranet exactamente al mismo tiempo.
     """
+    if not funcion_activa(Funcion.SIPED.value, usar_cache=False):
+        logger.info("Módulo SIPED desactivado globalmente; se omite el polling.")
+        return 0
+
     ahora = _ahora()
     sesiones = (
         SesionSIPED.objects.filter(
@@ -57,6 +65,15 @@ def encolar_polling_cambios() -> int:
 
     enviadas = 0
     for username in sesiones:
+        if not funcion_activa_para_identificador_externo(
+            Funcion.SIPED.value,
+            username,
+        ):
+            logger.info(
+                "SIPED desactivado para la cuenta %s; se omite polling.",
+                username,
+            )
+            continue
         countdown = random.randint(0, constants.POLLING_JITTER_MAXIMO)
         current_app.send_task(
             NOMBRE_TAREA_POLLING,
@@ -323,6 +340,16 @@ def ejecutar_polling_usuario(username_intranet: str) -> str:
     Es idempotente: puede ejecutarse varias veces sin duplicar expedientes,
     movimientos ni novedades.
     """
+    if not funcion_activa_para_identificador_externo(
+        Funcion.SIPED.value,
+        username_intranet,
+    ):
+        logger.info(
+            "SIPED desactivado para %s; se omite la ejecución de polling.",
+            username_intranet,
+        )
+        return "El módulo SIPED está desactivado."
+
     try:
         sesion = SesionSIPED.objects.get(username_intranet=username_intranet)
     except SesionSIPED.DoesNotExist:

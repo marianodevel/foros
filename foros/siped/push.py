@@ -12,6 +12,9 @@ from django.views.decorators.http import require_POST
 from pywebpush import WebPushException
 from pywebpush import webpush
 
+from foros.core.funciones import funcion_activa_para_identificador_externo
+from foros.core.funciones_catalogo import Funcion
+
 from .models import SuscripcionPush
 
 logger = logging.getLogger(__name__)
@@ -129,6 +132,9 @@ def enviar_resumen_push(
     movimientos: int,
 ) -> dict:
     """Notifica un resumen del polling sin exponer datos de expedientes."""
+    if not funcion_activa_para_identificador_externo(Funcion.SIPED.value, usuario):
+        return {"enviados": 0, "fallidos": 0, "configurado": False, "omitido": True}
+
     partes = []
     if expedientes:
         partes.append(f"{expedientes} expediente(s) con cambios")

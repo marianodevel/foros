@@ -15,9 +15,16 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from foros.contactos.constants import TipoContacto
+from foros.core.funciones import establecer_funcion_estudio
+from foros.core.funciones import estados_funciones_estudio
+from foros.core.funciones import evaluar_funcion
+from foros.core.funciones import requiere_funcion
+from foros.core.funciones_catalogo import CategoriaFuncion
+from foros.core.funciones_catalogo import Funcion
 from foros.core.models import RolContacto
 from foros.core.permisos import puede_administrar_roles
 from foros.core.permisos import puede_administrar_usuarios
+from foros.core.permisos import requiere_administrador_estudio
 from foros.core.permisos import requiere_permiso
 
 from .forms import RolEstudioForm
@@ -57,6 +64,8 @@ def inicio_estudio(request):
         return redirect("estudio:usuarios_lista")
     if puede_administrar_roles(request.user):
         return redirect("estudio:roles_lista")
+    if request.user.es_administrador_estudio():
+        return redirect("estudio:funciones_lista")
     raise PermissionDenied
 
 
@@ -319,6 +328,7 @@ def rol_eliminar(request, pk: int):
     return redirect("estudio:roles_lista")
 
 
+@requiere_funcion(Funcion.CONTACTOS.value)
 @requiere_permiso(PermisoEstudio.ADMINISTRAR_ROLES.value)
 def roles_contacto_lista(request):
     estudio = request.user.estudio
@@ -341,6 +351,7 @@ def roles_contacto_lista(request):
     )
 
 
+@requiere_funcion(Funcion.CONTACTOS.value)
 @requiere_permiso(PermisoEstudio.ADMINISTRAR_ROLES.value)
 def rol_contacto_crear(request):
     estudio = request.user.estudio
@@ -360,3 +371,52 @@ def rol_contacto_crear(request):
             "tab_activa": "roles_contacto",
         },
     )
+
+
+@requiere_administrador_estudio
+def funciones_lista(request):
+    estudio = request.user.estudio
+    estados = estados_funciones_estudio(estudio, usar_cache=False)
+    grupos = []
+    for valor, etiqueta in CategoriaFuncion.choices:
+        items = [e for e in estados if e.definicion.categoria == valor]
+        if items:
+            grupos.append({"categoria": etiqueta, "items": items})
+    return render(
+        request,
+        "users/estudio/funciones_lista.html",
+        {
+            "estudio": estudio,
+            "grupos": grupos,
+            "tab_activa": "funciones",
+        },
+    )
+
+
+@requiere_administrador_estudio
+@require_POST
+def funcion_cambiar_estado(request, codigo: str):
+    estudio = request.user.estudio
+    try:
+        actual = evaluar_funcion(codigo, estudio=estudio, usar_cache=False)
+    except KeyError:
+        messages.error(request, f"La función «{codigo}» no existe en el catálogo.")
+        return redirect("estudio:funciones_lista")
+
+    nuevo_estado = not actual.activa_estudio
+    try:
+        establecer_funcion_estudio(
+            estudio,
+            codigo,
+            activa=nuevo_estado,
+            actor=request.user,
+        )
+    except ValidationError as exc:
+        messages.error(request, _extraer_mensaje_validacion(exc))
+    else:
+        accion = "activado" if nuevo_estado else "desactivado"
+        messages.success(
+            request,
+            f"Módulo «{actual.definicion.nombre}» {accion} para tu estudio.",
+        )
+    return redirect("estudio:funciones_lista")

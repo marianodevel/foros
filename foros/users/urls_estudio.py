@@ -31,4 +31,10 @@ urlpatterns = [
         views_estudio.rol_contacto_crear,
         name="rol_contacto_crear",
     ),
+    path("funciones/", views_estudio.funciones_lista, name="funciones_lista"),
+    path(
+        "funciones/<str:codigo>/estado/",
+        views_estudio.funcion_cambiar_estado,
+        name="funcion_cambiar_estado",
+    ),
 ]

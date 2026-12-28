@@ -10,6 +10,10 @@ from celery import current_app
 from django.db.models import Q
 from django.utils import timezone
 
+from foros.core.funciones import funcion_activa
+from foros.core.funciones import funcion_activa_para_identificador_externo
+from foros.core.funciones_catalogo import Funcion
+
 from .auth import normalizar_cuit
 from .constants import POLLING_BACKOFF_MINUTOS
 from .constants import POLLING_BLOQUEO_MINUTOS
@@ -34,6 +38,10 @@ NOMBRE_TAREA_POLLING = "pjn.polling_cambios_usuario"
 
 def encolar_polling_pjn() -> int:
     """Encola un polling por cada sesión activa del PJN."""
+    if not funcion_activa(Funcion.PJN.value, usar_cache=False):
+        logger.info("Módulo PJN desactivado globalmente; se omite el polling.")
+        return 0
+
     ahora = timezone.now()
     cuits = (
         SesionPJN.objects.filter(
@@ -49,6 +57,9 @@ def encolar_polling_pjn() -> int:
 
     enviadas = 0
     for cuit in cuits:
+        if not funcion_activa_para_identificador_externo(Funcion.PJN.value, cuit):
+            logger.info("PJN desactivado para el CUIT %s; se omite polling.", cuit)
+            continue
         countdown = random.randint(0, POLLING_JITTER_MAXIMO)  # noqa: S311
         current_app.send_task(
             NOMBRE_TAREA_POLLING,
@@ -146,6 +157,8 @@ def _evaluar_novedad_expediente(
 def ejecutar_polling_usuario_pjn(cuit: str) -> dict[str, int]:
     """Ejecuta un ciclo de polling para un CUIT del PJN."""
     cuit_norm = normalizar_cuit(cuit)
+    if not funcion_activa_para_identificador_externo(Funcion.PJN.value, cuit_norm):
+        return {"omitido": 1, "novedades": 0, "actuaciones_nuevas": 0}
     sesion = SesionPJN.objects.filter(cuit=cuit_norm).first()
     if (
         sesion is None

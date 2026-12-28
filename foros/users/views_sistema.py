@@ -17,6 +17,16 @@ from django.views.decorators.http import require_POST
 
 from foros.contactos.constants import TipoContacto
 from foros.contactos.models import Contacto
+from foros.core.funciones import establecer_funcion_global
+from foros.core.funciones import establecer_plan_estudio
+from foros.core.funciones import estados_funciones_estudio
+from foros.core.funciones import estados_funciones_globales
+from foros.core.funciones import evaluar_funcion
+from foros.core.funciones import funciones_deshabilitadas_entorno
+from foros.core.funciones import sincronizar_desde_sistema_externo
+from foros.core.funciones_catalogo import FUNCIONES_POR_SISTEMA_EXTERNO
+from foros.core.funciones_catalogo import CategoriaFuncion
+from foros.core.funciones_catalogo import dependientes_de
 from foros.core.models import Causa
 from foros.core.models import RolContacto
 from foros.core.models import SistemaExterno
@@ -211,6 +221,10 @@ def estudio_detalle(request, pk: int):
             "total_causas": estudio.causas.count(),
             "total_contactos": estudio.contactos.count(),
             "total_citas": estudio.citas.count(),
+            "funciones_estudio": estados_funciones_estudio(
+                estudio,
+                usar_cache=False,
+            ),
         },
     )
 
@@ -425,10 +439,18 @@ def purgar_clientes(request):
 
 @requiere_superusuario
 def sistemas_lista(request):
-    sistemas = SistemaExterno.objects.annotate(
-        total_causas=Count("causas", distinct=True),
-        total_cuentas=Count("cuentas", distinct=True),
-    ).order_by("nombre")
+    sistemas = list(
+        SistemaExterno.objects.annotate(
+            total_causas=Count("causas", distinct=True),
+            total_cuentas=Count("cuentas", distinct=True),
+        ).order_by("nombre"),
+    )
+    deshabilitadas_env = funciones_deshabilitadas_entorno()
+    for sis in sistemas:
+        codigo_funcion = FUNCIONES_POR_SISTEMA_EXTERNO.get(sis.codigo)
+        sis.deshabilitado_entorno = bool(
+            codigo_funcion and codigo_funcion in deshabilitadas_env,
+        )
     return render(
         request,
         "users/sistema/sistemas_lista.html",
@@ -460,8 +482,17 @@ def sistema_editar(request, pk: int):
     sistema = get_object_or_404(SistemaExterno, pk=pk)
     form = SistemaExternoForm(request.POST or None, instance=sistema)
     if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, f"Sistema externo {sistema.nombre} actualizado.")
+        actualizado = form.save(commit=False)
+        anterior_activo = sistema.activo
+        try:
+            actualizado.save()
+            sincronizar_desde_sistema_externo(actualizado, actor=request.user)
+        except ValidationError as exc:
+            actualizado.activo = anterior_activo
+            actualizado.save(update_fields=["activo"])
+            messages.error(request, _mensaje_error(exc))
+            return redirect("sistema:sistemas_lista")
+        messages.success(request, f"Sistema externo {actualizado.nombre} actualizado.")
         return redirect("sistema:sistemas_lista")
     return render(
         request,
@@ -480,7 +511,13 @@ def sistema_editar(request, pk: int):
 @require_POST
 def sistema_cambiar_estado(request, pk: int):
     sistema = get_object_or_404(SistemaExterno, pk=pk)
-    sistema.activo = not sistema.activo
+    nuevo_estado = not sistema.activo
+    sistema.activo = nuevo_estado
+    try:
+        sincronizar_desde_sistema_externo(sistema, actor=request.user)
+    except ValidationError as exc:
+        messages.error(request, _mensaje_error(exc))
+        return redirect("sistema:sistemas_lista")
     sistema.save(update_fields=["activo"])
     accion = "activado" if sistema.activo else "desactivado"
     messages.success(request, f"Sistema {sistema.nombre} {accion}.")
@@ -554,3 +591,93 @@ def rol_contacto_eliminar(request, pk: int):
     else:
         messages.success(request, f"Rol de contacto {nombre} eliminado.")
     return redirect("sistema:roles_contacto_lista")
+
+
+def _agrupar_por_categoria(estados, *, incluir_dependientes: bool = False):
+    grupos = []
+    for valor, etiqueta in CategoriaFuncion.choices:
+        items = []
+        for estado in estados:
+            if estado.definicion.categoria != valor:
+                continue
+            item = {"estado": estado}
+            if incluir_dependientes:
+                item["dependientes"] = dependientes_de(estado.definicion.codigo)
+            items.append(item)
+        if items:
+            grupos.append({"categoria": etiqueta, "items": items})
+    return grupos
+
+
+@requiere_superusuario
+def funciones_lista(request):
+    estados = estados_funciones_globales(usar_cache=False)
+    return render(
+        request,
+        "users/sistema/funciones_lista.html",
+        {
+            "tab_activa": "funciones",
+            "grupos": _agrupar_por_categoria(estados, incluir_dependientes=True),
+        },
+    )
+
+
+@requiere_superusuario
+@require_POST
+def funcion_cambiar_estado(request, codigo: str):
+    try:
+        actual = evaluar_funcion(codigo, usar_cache=False)
+    except KeyError:
+        messages.error(request, f"La función «{codigo}» no existe en el catálogo.")
+        return redirect("sistema:funciones_lista")
+
+    nuevo_estado = not actual.activa_global
+    motivo = request.POST.get("motivo")
+    try:
+        establecer_funcion_global(
+            codigo,
+            activa=nuevo_estado,
+            actor=request.user,
+            motivo=motivo,
+        )
+    except ValidationError as exc:
+        messages.error(request, _mensaje_error(exc))
+    else:
+        accion = "activado" if nuevo_estado else "desactivado"
+        messages.success(
+            request,
+            f"Módulo «{actual.definicion.nombre}» {accion} globalmente.",
+        )
+    return redirect("sistema:funciones_lista")
+
+
+@requiere_superusuario
+@require_POST
+def estudio_funcion_cambiar_plan(request, pk: int, codigo: str):
+    estudio = get_object_or_404(Estudio, pk=pk)
+    try:
+        actual = evaluar_funcion(codigo, estudio=estudio, usar_cache=False)
+    except KeyError:
+        messages.error(request, f"La función «{codigo}» no existe en el catálogo.")
+        return redirect("sistema:estudio_detalle", pk=estudio.pk)
+
+    nuevo_estado = not actual.habilitada_sistema
+    try:
+        establecer_plan_estudio(
+            estudio,
+            codigo,
+            habilitada=nuevo_estado,
+            actor=request.user,
+        )
+    except ValidationError as exc:
+        messages.error(request, _mensaje_error(exc))
+    else:
+        accion = "incluido en" if nuevo_estado else "excluido de"
+        messages.success(
+            request,
+            (
+                f"Módulo «{actual.definicion.nombre}» {accion} "
+                f"el plan de {estudio.nombre}."
+            ),
+        )
+    return redirect("sistema:estudio_detalle", pk=estudio.pk)

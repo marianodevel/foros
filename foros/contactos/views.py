@@ -15,6 +15,8 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from foros.core.forms import RolCausaForm
+from foros.core.funciones import requiere_funcion
+from foros.core.funciones_catalogo import Funcion
 from foros.core.models import Causa
 from foros.core.models import CausaContacto
 from foros.core.permisos import causas_visibles
@@ -38,6 +40,7 @@ if TYPE_CHECKING:
 POR_PAGINA = 20
 
 
+@requiere_funcion(Funcion.CONTACTOS.value)
 @requiere_permiso(PermisoEstudio.CONTACTOS_VER.value)
 def lista(request):
     contactos = (
@@ -70,6 +73,7 @@ def lista(request):
     return render(request, "contactos/lista.html", contexto)
 
 
+@requiere_funcion(Funcion.CONTACTOS.value)
 @requiere_permiso(PermisoEstudio.CONTACTOS_VER.value)
 def detalle(request, pk: int):
     contacto = get_object_or_404(
@@ -213,6 +217,7 @@ def _destino_contacto(contacto: Contacto | None, causa: Causa | None) -> str:
     return reverse("contactos:lista")
 
 
+@requiere_funcion(Funcion.CONTACTOS.value)
 @login_required
 def formulario(request, pk: int | None = None):
     permiso_req = (
@@ -276,6 +281,7 @@ def formulario(request, pk: int | None = None):
     return render(request, "contactos/formulario.html", contexto)
 
 
+@requiere_funcion(Funcion.CONTACTOS.value)
 @requiere_permiso(PermisoEstudio.CONTACTOS_ELIMINAR.value)
 def eliminar(request, pk: int):
     contacto = get_object_or_404(contactos_visibles(request.user), pk=pk)
@@ -293,6 +299,7 @@ def eliminar(request, pk: int):
     )
 
 
+@requiere_funcion(Funcion.CONTACTOS.value)
 @requiere_permiso(PermisoEstudio.CONTACTOS_EDITAR.value)
 @require_POST
 def cambiar_estado(request, pk: int):
