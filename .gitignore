@@ -289,3 +289,11 @@ spannercg.json
 
 # Planillas locales con datos de clientes
 Causas.xlsx
+
+# Android app
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.iml
+android/app/*.iml

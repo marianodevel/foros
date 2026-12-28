@@ -10,6 +10,8 @@ from django.views.generic import TemplateView
 from foros.core.api.auth_views import SpectacularAPIViewProtegida
 from foros.core.api.auth_views import SpectacularSwaggerViewProtegida
 from foros.core.api.auth_views import obtain_auth_token_protegido
+from foros.core.api.auth_views import salud_api_view
+from foros.core.api.auth_views import sesion_api_view
 from foros.views import dashboard_view
 from foros.views import home_view
 
@@ -45,6 +47,10 @@ if settings.DEBUG:
 # API URLS
 urlpatterns += [
     # API base url
+    path("api/salud/", salud_api_view, name="api-salud"),
+    path("api/sesion/", sesion_api_view, name="api-sesion"),
+    path("api/siped/", include("foros.siped.api.urls")),
+    path("api/pjn/", include("foros.pjn.api.urls")),
     path("api/", include("config.api_router")),
     # DRF auth token
     path("api/auth-token/", obtain_auth_token_protegido, name="obtain_auth_token"),

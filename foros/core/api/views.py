@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.db import transaction
 from django.db.models import F
+from django.db.models import Prefetch
 from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter
@@ -17,8 +18,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
+from foros.agenda.constants import EstadoActividad
+from foros.agenda.models import Evento
 from foros.contactos.constants import TipoContacto
 from foros.core.constants import ColorTablero
+from foros.core.funciones import funcion_activa
+from foros.core.funciones import mensaje_funcion_desactivada
 from foros.core.funciones_catalogo import Funcion
 from foros.core.models import Causa
 from foros.core.models import CausaContacto
@@ -32,6 +37,7 @@ from foros.core.permisos import RequiereFuncionAPI
 from foros.core.permisos import causas_visibles
 from foros.core.permisos import puede_administrar_roles
 from foros.core.permisos import puede_autorizar_clientes
+from foros.core.permisos import tiene_permiso
 from foros.core.services_tablero import crear_evento_para_celda
 from foros.core.services_tablero import eliminar_celda_y_evento
 from foros.core.services_tablero import sincronizar_evento_desde_celda
@@ -41,6 +47,7 @@ from foros.users.permisos_catalogo import PermisoEstudio
 from .serializers import CausaClienteSerializer
 from .serializers import CausaContactoSerializer
 from .serializers import CausaSerializer
+from .serializers import CausaTableroSerializer
 from .serializers import CeldaTableroSerializer
 from .serializers import CuentaExternaSerializer
 from .serializers import MovimientoExternoSerializer
@@ -126,6 +133,62 @@ class CausaViewSet(ModelViewSet):
             )
         return Response(MovimientoExternoSerializer(movimientos, many=True).data)
 
+    def _exigir_edicion_tablero(self, request) -> None:
+        estudio_id = request.user.estudio_id
+        if not funcion_activa(Funcion.TABLERO.value, estudio=estudio_id):
+            raise PermissionDenied(mensaje_funcion_desactivada(Funcion.TABLERO.value))
+        if not tiene_permiso(request.user, PermisoEstudio.TABLERO_EDITAR.value):
+            msg = "No tenés permiso para editar el tablero."
+            raise PermissionDenied(msg)
+
+    @action(detail=True, methods=["post"], url_path="toggle-inactiva")
+    def toggle_inactiva(self, request, pk=None):
+        """Marca o desmarca una causa como inactiva en el tablero."""
+        self._exigir_edicion_tablero(request)
+        causa = self.get_object()
+        causa.inactiva_tablero = not causa.inactiva_tablero
+        causa.save(update_fields=["inactiva_tablero", "actualizado"])
+        return Response({"id": causa.pk, "inactiva_tablero": causa.inactiva_tablero})
+
+    @action(detail=True, methods=["post"], url_path="importar-eventos")
+    def importar_eventos(self, request, pk=None):
+        """Importa eventos de agenda de la causa aún no cargados en el tablero."""
+        self._exigir_edicion_tablero(request)
+        if not funcion_activa(Funcion.AGENDA.value, estudio=request.user.estudio_id):
+            raise PermissionDenied(mensaje_funcion_desactivada(Funcion.AGENDA.value))
+        causa = self.get_object()
+        existentes = set(
+            CeldaTablero.objects.filter(
+                causa=causa,
+                evento_origen__isnull=False,
+            ).values_list("evento_origen_id", flat=True),
+        )
+        eventos = Evento.objects.filter(causa=causa).exclude(pk__in=existentes)
+        nuevas = [
+            CeldaTablero(
+                causa=causa,
+                titulo=evento.titulo,
+                descripcion=evento.notas,
+                fecha=(
+                    timezone.localdate(evento.inicio)
+                    if timezone.is_aware(evento.inicio)
+                    else evento.inicio.date()
+                ),
+                color=(
+                    ColorTablero.VERDE
+                    if evento.estado == EstadoActividad.CUMPLIDO
+                    else ColorTablero.ROJO
+                ),
+                evento_origen=evento,
+                creado_por=request.user,
+                actualizado_por=request.user,
+            )
+            for evento in eventos
+        ]
+        if nuevas:
+            CeldaTablero.objects.bulk_create(nuevas)
+        return Response({"importados": len(nuevas)})
+
 
 @extend_schema_view(
     list=extend_schema(
@@ -175,6 +238,39 @@ class CeldaTableroViewSet(ModelViewSet):
 
     def perform_destroy(self, instance: CeldaTablero) -> None:
         eliminar_celda_y_evento(instance)
+
+    @action(detail=False, methods=["get"], url_path="causas")
+    def causas(self, request):
+        """Lista las causas del tablero ordenadas con sus celdas agrupadas."""
+        celdas_qs = CeldaTablero.objects.select_related("causa").order_by(
+            "orden",
+            F("fecha").asc(nulls_last=True),
+            "creado",
+        )
+        causas_qs = (
+            causas_visibles(request.user)
+            .select_related("juzgado")
+            .prefetch_related(
+                Prefetch(
+                    "celdas_tablero",
+                    queryset=celdas_qs,
+                    to_attr="celdas_ordenadas",
+                ),
+            )
+            .order_by("orden_tablero", "caratula", "numero")
+        )
+        busqueda = request.query_params.get("q", "").strip()
+        if busqueda:
+            causas_qs = causas_qs.filter(
+                Q(numero__icontains=busqueda) | Q(caratula__icontains=busqueda),
+            )
+        causas_lista = list(causas_qs)
+        return Response(
+            {
+                "count": len(causas_lista),
+                "results": CausaTableroSerializer(causas_lista, many=True).data,
+            },
+        )
 
 
 class CausaContactoViewSet(ModelViewSet):
