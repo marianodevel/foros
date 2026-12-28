@@ -21,12 +21,16 @@ class ActividadSerializer(serializers.ModelSerializer):
 
 class EventoSerializer(ActividadSerializer):
     tipo_display = serializers.CharField(source="get_tipo_display", read_only=True)
+    causa_numero = serializers.CharField(source="causa.numero", read_only=True)
+    causa_caratula = serializers.CharField(source="causa.caratula", read_only=True)
 
     class Meta:
         model = Evento
         fields = [
             "id",
             "causa",
+            "causa_numero",
+            "causa_caratula",
             "tipo",
             "tipo_display",
             "titulo",
@@ -39,15 +43,22 @@ class EventoSerializer(ActividadSerializer):
             "creado",
             "actualizado",
         ]
-        read_only_fields = ["creado", "actualizado"]
+        read_only_fields = ["causa_numero", "causa_caratula", "creado", "actualizado"]
 
 
 class CitaSerializer(ActividadSerializer):
+    contacto_nombre = serializers.CharField(
+        source="contacto.nombre",
+        read_only=True,
+        default="",
+    )
+
     class Meta:
         model = Cita
         fields = [
             "id",
             "contacto",
+            "contacto_nombre",
             "lugar",
             "titulo",
             "inicio",
@@ -59,4 +70,4 @@ class CitaSerializer(ActividadSerializer):
             "creado",
             "actualizado",
         ]
-        read_only_fields = ["creado", "actualizado"]
+        read_only_fields = ["contacto_nombre", "creado", "actualizado"]

@@ -49,6 +49,21 @@ class RolContactoSerializer(serializers.ModelSerializer[RolContacto]):
 
 class CausaSerializer(serializers.ModelSerializer[Causa]):
     tipo_display = serializers.CharField(source="get_tipo_display", read_only=True)
+    juzgado_nombre = serializers.CharField(
+        source="juzgado.nombre",
+        read_only=True,
+        default="",
+    )
+    organismo_nombre = serializers.CharField(
+        source="organismo.nombre",
+        read_only=True,
+        default="",
+    )
+    sistema_nombre = serializers.CharField(
+        source="sistema.nombre",
+        read_only=True,
+        default="",
+    )
 
     class Meta:
         model = Causa
@@ -59,16 +74,26 @@ class CausaSerializer(serializers.ModelSerializer[Causa]):
             "numero",
             "caratula",
             "estado",
+            "fecha_ult_mov",
+            "inactiva_tablero",
             "notas",
             "sistema",
+            "sistema_nombre",
             "referencia_externa",
             "juzgado",
+            "juzgado_nombre",
             "secretaria",
             "organismo",
+            "organismo_nombre",
             "creado",
             "actualizado",
         ]
-        read_only_fields = ["creado", "actualizado"]
+        read_only_fields = [
+            "fecha_ult_mov",
+            "inactiva_tablero",
+            "creado",
+            "actualizado",
+        ]
         # La unicidad es condicional y se valida en ``validate``.
         validators: list = []
 
@@ -94,6 +119,21 @@ class CausaSerializer(serializers.ModelSerializer[Causa]):
 
 class CausaClienteSerializer(serializers.ModelSerializer[Causa]):
     tipo_display = serializers.CharField(source="get_tipo_display", read_only=True)
+    juzgado_nombre = serializers.CharField(
+        source="juzgado.nombre",
+        read_only=True,
+        default="",
+    )
+    organismo_nombre = serializers.CharField(
+        source="organismo.nombre",
+        read_only=True,
+        default="",
+    )
+    sistema_nombre = serializers.CharField(
+        source="sistema.nombre",
+        read_only=True,
+        default="",
+    )
 
     class Meta:
         model = Causa
@@ -105,9 +145,12 @@ class CausaClienteSerializer(serializers.ModelSerializer[Causa]):
             "caratula",
             "estado",
             "fecha_ult_mov",
+            "sistema_nombre",
             "juzgado",
+            "juzgado_nombre",
             "secretaria",
             "organismo",
+            "organismo_nombre",
             "creado",
             "actualizado",
         ]
@@ -129,11 +172,16 @@ class CausaContactoSerializer(serializers.ModelSerializer[CausaContacto]):
 
 
 class CeldaTableroSerializer(serializers.ModelSerializer[CeldaTablero]):
+    causa_numero = serializers.CharField(source="causa.numero", read_only=True)
+    causa_caratula = serializers.CharField(source="causa.caratula", read_only=True)
+
     class Meta:
         model = CeldaTablero
         fields = [
             "id",
             "causa",
+            "causa_numero",
+            "causa_caratula",
             "titulo",
             "descripcion",
             "fecha",
@@ -143,7 +191,50 @@ class CeldaTableroSerializer(serializers.ModelSerializer[CeldaTablero]):
             "creado",
             "actualizado",
         ]
-        read_only_fields = ["evento_origen", "creado", "actualizado"]
+        read_only_fields = [
+            "causa_numero",
+            "causa_caratula",
+            "evento_origen",
+            "creado",
+            "actualizado",
+        ]
+
+
+class CausaTableroSerializer(serializers.ModelSerializer[Causa]):
+    juzgado_nombre = serializers.CharField(
+        source="juzgado.nombre",
+        read_only=True,
+        default="",
+    )
+    pendientes_count = serializers.SerializerMethodField()
+    total_celdas = serializers.SerializerMethodField()
+    celdas = CeldaTableroSerializer(
+        source="celdas_ordenadas",
+        many=True,
+        read_only=True,
+    )
+
+    class Meta:
+        model = Causa
+        fields = [
+            "id",
+            "numero",
+            "caratula",
+            "estado",
+            "juzgado_nombre",
+            "inactiva_tablero",
+            "orden_tablero",
+            "pendientes_count",
+            "total_celdas",
+            "celdas",
+        ]
+
+    def get_pendientes_count(self, obj: Causa) -> int:
+        celdas = getattr(obj, "celdas_ordenadas", [])
+        return sum(1 for celda in celdas if celda.color == "rojo")
+
+    def get_total_celdas(self, obj: Causa) -> int:
+        return len(getattr(obj, "celdas_ordenadas", []))
 
 
 class MovimientoExternoSerializer(serializers.Serializer):
